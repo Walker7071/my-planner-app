@@ -1,0 +1,62 @@
+/* =========================================
+   ZMIENNE MOTYWÓW (EFEKT ŚWIECĄCYCH PLAM)
+   ========================================= */
+
+/* 1. Domyślny motyw (To Twój oryginalny, świetny układ - Błękit, Róż i Fiolet) */
+:root {
+  --bg-base: #0b0f19;
+  --bg-glow:
+    radial-gradient(at 0% 0%, rgba(14, 165, 233, 0.4) 0, transparent 50%),      /* Lewa góra - Błękit */
+    radial-gradient(at 100% 100%, rgba(217, 70, 239, 0.4) 0, transparent 50%),  /* Prawy dół - Róż */
+    radial-gradient(at 50% 50%, rgba(124, 58, 237, 0.3) 0, transparent 50%);    /* Środek - Fiolet */
+}
+
+/* 2. Motyw Mroczny Las (Głęboka zieleń i szmaragdowe światło) */
+body.theme-forest {
+  --bg-base: #021c13;
+  --bg-glow:
+    radial-gradient(at 20% 20%, rgba(16, 185, 129, 0.35) 0, transparent 60%),   /* Lewa góra - Szmaragd */
+    radial-gradient(at 80% 90%, rgba(52, 211, 153, 0.3) 0, transparent 50%),    /* Prawy dół - Jasna Zieleń */
+    radial-gradient(at 50% 10%, rgba(6, 95, 70, 0.4) 0, transparent 60%);       /* Środek góra - Ciemna Zieleń */
+}
+
+/* 3. Motyw Cyberpunk (Agresywny neon i ciemny fiolet) */
+body.theme-cyberpunk {
+  --bg-base: #0a0014;
+  --bg-glow:
+    radial-gradient(at 10% 90%, rgba(255, 0, 102, 0.4) 0, transparent 60%),     /* Lewy dół - Neonowy Róż/Czerwień */
+    radial-gradient(at 90% 10%, rgba(0, 255, 255, 0.3) 0, transparent 60%),     /* Prawa góra - Cyjan (Błękit) */
+    radial-gradient(at 60% 60%, rgba(138, 43, 226, 0.3) 0, transparent 50%);    /* Prawy środek - Ostry Fiolet */
+}
+
+/* 4. Motyw Złoty Zachód (Żółty, Pomarańczowy i Karminowy) */
+body.theme-sunset {
+  --bg-base: #140f0a; /* Bardzo ciemny, ciepły brąz zamiast czystej czerni */
+  --bg-glow:
+    radial-gradient(at 0% 50%, rgba(250, 204, 21, 0.35) 0, transparent 60%),    /* Lewy środek - Złoty Żółty */
+    radial-gradient(at 100% 0%, rgba(249, 115, 22, 0.3) 0, transparent 60%),    /* Prawa góra - Ciepły Pomarańcz */
+    radial-gradient(at 80% 100%, rgba(225, 29, 72, 0.3) 0, transparent 50%);    /* Prawy dół - Głęboki, malinowy róż */
+}
+
+/* =========================================
+   GLOBALNE STYLE
+   ========================================= */
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color: #ffffff;
+
+  /* Ustawienie zmiennych jako tła */
+  background-color: var(--bg-base);
+  background-image: var(--bg-glow);
+
+  /* Parametry wyświetlania dla App.jsx */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  /* Płynne przejście koloru bazowego */
+  transition: background-color 0.8s ease-in-out;
+}
