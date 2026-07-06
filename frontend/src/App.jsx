@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, NavLink } from 'react-router-dom';
-import { useTranslation } from 'react-i18next'; // <--- DODANY IMPORT
+import { useTranslation } from 'react-i18next';
 import TasksPage from './pages/TasksPage';
 import DashboardPage from './pages/DashboardPage';
 import KanbanPage from './pages/KanbanPage';
@@ -8,13 +9,23 @@ import PomodoroPage from './pages/PomodoroPage';
 import './App.css';
 
 function App() {
-  // Wyciągamy funkcję 't' do tłumaczeń i obiekt 'i18n' do zmiany języka
   const { t, i18n } = useTranslation();
 
-  // Funkcja przełączająca język
+  // --- STAN DLA POWIADOMIEŃ (TOAST) ---
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    // Po 3 sekundach powiadomienie samo znika
+    setTimeout(() => {
+      setToast(null);
+    }, 3000);
+  };
+
   const toggleLanguage = () => {
     const newLang = i18n.language === 'pl' ? 'en' : 'pl';
     i18n.changeLanguage(newLang);
+    showToast(newLang === 'pl' ? 'Zmieniono język na polski! 🇵🇱' : 'Language changed to English! 🇬🇧', 'info');
   };
 
   return (
@@ -45,18 +56,13 @@ function App() {
           <div className="theme-selector">
             <p>{t('menu.theme')}</p>
             <div className="theme-buttons">
-              <button onClick={() => document.body.className = ''} title="Domyślny" className="theme-btn default"></button>
-              <button onClick={() => document.body.className = 'theme-forest'} title="Mroczny Las" className="theme-btn forest"></button>
-              <button onClick={() => document.body.className = 'theme-cyberpunk'} title="Cyberpunk" className="theme-btn cyberpunk"></button>
-              <button onClick={() => document.body.className = 'theme-sunset'} title="Złoty Zachód" className="theme-btn sunset"></button>
+              <button onClick={() => { document.body.className = ''; showToast('Motyw domyślny 🌌', 'info'); }} title="Domyślny" className="theme-btn default"></button>
+              <button onClick={() => { document.body.className = 'theme-forest'; showToast('Motyw: Mroczny Las 🌲', 'info'); }} title="Mroczny Las" className="theme-btn forest"></button>
+              <button onClick={() => { document.body.className = 'theme-cyberpunk'; showToast('Motyw: Cyberpunk ⚡', 'info'); }} title="Cyberpunk" className="theme-btn cyberpunk"></button>
+              <button onClick={() => { document.body.className = 'theme-sunset'; showToast('Motyw: Złoty Zachód ☀️', 'info'); }} title="Złoty Zachód" className="theme-btn sunset"></button>
             </div>
 
-            {/* --- NOWOŚĆ: Przycisk zmiany języka --- */}
-            <button
-              onClick={toggleLanguage}
-              className="glass-button-small"
-              style={{ marginTop: '20px', width: '100%', fontSize: '0.85rem' }}
-            >
+            <button onClick={toggleLanguage} className="glass-button-small" style={{ marginTop: '20px', width: '100%', fontSize: '0.85rem' }}>
               {t('menu.langToggle')}
             </button>
           </div>
@@ -65,12 +71,20 @@ function App() {
         <main className="main-content">
           <Routes>
             <Route path="/" element={<DashboardPage />} />
-            <Route path="/tasks" element={<TasksPage />} />
-            <Route path="/kanban" element={<KanbanPage />} />
+            {/* Przekazujemy funkcję showToast do zakładek, które jej potrzebują */}
+            <Route path="/tasks" element={<TasksPage showToast={showToast} />} />
+            <Route path="/kanban" element={<KanbanPage showToast={showToast} />} />
             <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/pomodoro" element={<PomodoroPage />} />
+            <Route path="/pomodoro" element={<PomodoroPage showToast={showToast} />} />
           </Routes>
         </main>
+
+        {/* --- DYNAMICZNY SZKLANY TOAST --- */}
+        {toast && (
+          <div className={`glass-toast ${toast.type}`}>
+            {toast.message}
+          </div>
+        )}
 
       </div>
     </Router>

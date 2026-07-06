@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../App.css';
 
-function KanbanPage() {
+// --- ZMIANA: Przyjmujemy showToast w parametrach komponentu ---
+function KanbanPage({ showToast }) {
   const { t } = useTranslation();
   const [tasks, setTasks] = useState([]);
   const [filterMode, setFilterMode] = useState('TODAY');
@@ -20,9 +21,24 @@ function KanbanPage() {
     const id = e.dataTransfer.getData('text/plain');
     const taskToUpdate = tasks.find(t => t.id === parseInt(id));
     if (!taskToUpdate) return;
+
+    // Jeśli status się nie zmienił (użytkownik upuścił zadanie w tej samej kolumnie), nic nie robimy
+    if (taskToUpdate.status === newStatus) return;
+
     fetch(`http://localhost:8080/api/tasks/${taskToUpdate.id}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...taskToUpdate, status: newStatus }),
-    }).then(() => fetchTasks());
+    }).then(() => {
+      fetchTasks();
+
+      // --- NOWOŚĆ: Wyświetlanie toasta zależnie od kolumny, do której wpada zadanie ---
+      if (newStatus === 'TODO') {
+        showToast(t('toasts.kanbanTodo'), 'info');
+      } else if (newStatus === 'IN_PROGRESS') {
+        showToast(t('toasts.kanbanProgress'), 'info');
+      } else if (newStatus === 'DONE') {
+        showToast(t('toasts.kanbanDone'), 'success');
+      }
+    });
   };
 
   const isTodayOrOverdue = (dateString, status) => {

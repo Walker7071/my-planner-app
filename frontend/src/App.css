@@ -1084,3 +1084,63 @@ select.glass-input option {
   background: #1e293b;
   color: white;
 }
+
+/* =========================================
+   SZKLANE POWIADOMIENIA (TOASTS)
+   ========================================= */
+
+.glass-toast {
+  position: fixed;
+  bottom: 30px;
+  right: 30px;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 15px 25px;
+  border-radius: 14px;
+  color: white;
+  font-weight: 500;
+  font-size: 0.95rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  z-index: 2000;
+
+  /* Animacja wjazdu z prawej strony */
+  animation: slideIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.25);
+}
+
+/* Różne warianty kolorystyczne krawędzi dla typów powiadomień */
+.glass-toast.success {
+  border-left: 4px solid #34d399; /* Zielona linia sukcesu */
+}
+
+.glass-toast.info {
+  border-left: 4px solid #38bdf8; /* Błękitna linia informacyjna */
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(120%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Customowy szklany tooltip dla wykresów Recharts */
+.glass-chart-tooltip {
+  background: rgba(15, 23, 42, 0.7) !important;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  padding: 5px 12px;
+  border-radius: 8px;
+  color: white;
+  font-size: 0.85rem;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+.glass-chart-tooltip .label {
+  margin: 0;
+  font-weight: 500;
+}

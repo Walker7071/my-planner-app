@@ -8,7 +8,8 @@ const getCurrentDateTimeLocal = () => {
   return now.toISOString().slice(0, 16);
 };
 
-function TasksPage() {
+// --- ZMIANA: Przyjmujemy showToast w parametrach ---
+function TasksPage({ showToast }) {
   const { t, i18n } = useTranslation();
   const [tasks, setTasks] = useState([]);
 
@@ -32,6 +33,7 @@ function TasksPage() {
     e.preventDefault();
     if (!title.trim()) return;
     const newTask = { title, description, status: "TODO", dueDate: dueDate ? dueDate : null, category, priority };
+
     fetch('http://localhost:8080/api/tasks', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newTask),
     })
@@ -39,6 +41,8 @@ function TasksPage() {
       .then(savedTask => {
         setTasks([...tasks, savedTask]);
         setTitle(''); setDescription(''); setDueDate(getCurrentDateTimeLocal()); setCategory('Inne'); setPriority('MEDIUM');
+        // --- NOWOŚĆ: Toast po dodaniu ---
+        showToast(t('toasts.added'), 'success');
       });
   };
 
@@ -46,12 +50,26 @@ function TasksPage() {
     const newStatus = task.status === "TODO" ? "DONE" : "TODO";
     fetch(`http://localhost:8080/api/tasks/${task.id}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...task, status: newStatus }),
-    }).then(res => res.json()).then(updatedTask => setTasks(tasks.map(t => t.id === task.id ? updatedTask : t)));
+    })
+      .then(res => res.json())
+      .then(updatedTask => {
+        setTasks(tasks.map(t => t.id === task.id ? updatedTask : t));
+        // --- NOWOŚĆ: Toast w zależności od nowego statusu ---
+        if (newStatus === 'DONE') {
+          showToast(t('toasts.statusDone'), 'success');
+        } else {
+          showToast(t('toasts.statusTodo'), 'info');
+        }
+      });
   };
 
   const handleDeleteTask = (id) => {
     fetch(`http://localhost:8080/api/tasks/${id}`, { method: 'DELETE' })
-      .then(() => setTasks(tasks.filter(task => task.id !== id)));
+      .then(() => {
+        setTasks(tasks.filter(task => task.id !== id));
+        // --- NOWOŚĆ: Toast po usunięciu ---
+        showToast(t('toasts.deleted'), 'info');
+      });
   };
 
   const formatDateTime = (dateString) => {
@@ -125,7 +143,8 @@ function TasksPage() {
                 {task.dueDate && <span className="task-date">🗓️ {formatDateTime(task.dueDate)}</span>}
               </div>
               <div className="task-actions">
-                <span className={`status ${task.status.toLowerCase()}`} onClick={() => handleToggleStatus(task)}>{task.status}</span>
+                {/* Kliknięcie w status zmienia stan i odpala toast */}
+                <span className={`status ${task.status.toLowerCase()}`} onClick={() => handleToggleStatus(task)} title="Kliknij, aby zmienić status">{task.status}</span>
                 <button className="delete-btn" onClick={() => handleDeleteTask(task.id)}>✕</button>
               </div>
             </div>

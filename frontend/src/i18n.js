@@ -16,7 +16,11 @@ const resources = {
         progress: "Postęp ogólny", radar: "RADAR PRIORYTETÓW (DO ZROBIENIA)",
         high: "Wysoki", medium: "Średni", low: "Niski",
         upcoming: "Najbliższe akcje na dziś",
-        emptyUpcoming: "Wszystko zrobione! Możesz iść na kawę. ☕", allDay: "Cały dzień"
+        emptyUpcoming: "Wszystko zrobione! Możesz iść na kawę. ☕", allDay: "Cały dzień",
+        chartTitle: "Wizualizacja zadań (Dzisiaj)",
+        chartTodo: "Do zrobienia",
+        chartProgress: "W trakcie",
+        chartDone: "Ukończone"
       },
       tasks: {
         title: "📝 Moje Zadania", inputTitle: "Tytuł zadania...", inputDesc: "Opis...",
@@ -43,6 +47,15 @@ const resources = {
         start: "▶️ Start", pause: "⏸️ Pauza", reset: "🔄 Reset",
         alertWorkDone: "Czas minął! Pora na 5 minut przerwy. ☕",
         alertBreakDone: "Przerwa zakończona. Wracamy do pracy! 🚀"
+      },
+      toasts: {
+        added: "Zadanie zostało dodane! 🚀",
+        deleted: "Zadanie usunięte. 🗑️",
+        statusDone: "Brawo! Zadanie ukończone. 🎉",
+        statusTodo: "Zadanie przywrócone do zrobienia. ⏳",
+        kanbanTodo: "Zadanie przeniesione do zrobienia. ⏳",
+        kanbanProgress: "Zadanie w toku! Do dzieła. 🚀",
+        kanbanDone: "Świetnie! Zadanie wylądowało w ukończonych. 🎉"
       }
     }
   },
@@ -60,7 +73,11 @@ const resources = {
         progress: "Overall progress", radar: "PRIORITY RADAR (TO DO)",
         high: "High", medium: "Medium", low: "Low",
         upcoming: "Upcoming actions for today",
-        emptyUpcoming: "All done! You can go grab a coffee. ☕", allDay: "All day"
+        emptyUpcoming: "All done! You can go grab a coffee. ☕", allDay: "All day",
+        chartTitle: "Task Visualization (Today)",
+        chartTodo: "To Do",
+        chartProgress: "In Progress",
+        chartDone: "Done"
       },
       tasks: {
         title: "📝 My Tasks", inputTitle: "Task title...", inputDesc: "Description...",
@@ -87,6 +104,15 @@ const resources = {
         start: "▶️ Start", pause: "⏸️ Pause", reset: "🔄 Reset",
         alertWorkDone: "Time's up! Time for a 5-minute break. ☕",
         alertBreakDone: "Break is over. Back to work! 🚀"
+      },
+      toasts: {
+        added: "Task added successfully! 🚀",
+        deleted: "Task deleted. 🗑️",
+        statusDone: "Great job! Task completed. 🎉",
+        statusTodo: "Task moved back to To Do. ⏳",
+        kanbanTodo: "Task moved back to To Do. ⏳",
+        kanbanProgress: "Task is now in progress! Let's do this. 🚀",
+        kanbanDone: "Awesome! Task moved to Completed. 🎉"
       }
     }
   }

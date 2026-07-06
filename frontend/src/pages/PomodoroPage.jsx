@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../App.css';
 
-function PomodoroPage() {
+function PomodoroPage({showToast}) {
   const { t } = useTranslation();
   const [tasks, setTasks] = useState([]);
   const [selectedTaskId, setSelectedTaskId] = useState('');
@@ -25,10 +25,10 @@ function PomodoroPage() {
       clearInterval(interval);
       setIsActive(false);
       if (mode === 'WORK') {
-        alert(t('pomodoro.alertWorkDone'));
+        showToast(t('pomodoro.alertWorkDone'), 'success');
         setMode('BREAK'); setTimeLeft(5 * 60);
       } else {
-        alert(t('pomodoro.alertBreakDone'));
+        showToast(t('pomodoro.alertBreakDone'), 'info');
         setMode('WORK'); setTimeLeft(25 * 60);
       }
     }
