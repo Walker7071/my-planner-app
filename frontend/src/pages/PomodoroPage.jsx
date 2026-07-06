@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../App.css';
+import { fetchWithAuth } from '../api';
 
 function PomodoroPage({showToast}) {
   const { t } = useTranslation();
@@ -12,7 +13,7 @@ function PomodoroPage({showToast}) {
   const [mode, setMode] = useState('WORK');
 
   useEffect(() => {
-    fetch('http://localhost:8080/api/tasks')
+    fetchWithAuth('http://localhost:8080/api/tasks')
       .then(res => res.json())
       .then(data => setTasks(data.filter(task => task.status !== 'DONE')));
   }, []);

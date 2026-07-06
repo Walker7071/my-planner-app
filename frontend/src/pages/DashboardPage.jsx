@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 // --- NOWOŚĆ: IMPORT ELEMENTÓW WYKRESU ---
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import '../App.css';
+import { fetchWithAuth } from '../api';
 
 function DashboardPage() {
   const { t, i18n } = useTranslation();
@@ -11,7 +12,7 @@ function DashboardPage() {
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    fetch('http://localhost:8080/api/tasks')
+    fetchWithAuth('http://localhost:8080/api/tasks')
       .then(response => response.json())
       .then(data => setTasks(data))
       .catch(error => console.error(error));

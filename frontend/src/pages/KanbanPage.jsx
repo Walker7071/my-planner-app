@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../App.css';
+import { fetchWithAuth } from '../api';
 
 // --- ZMIANA: Przyjmujemy showToast w parametrach komponentu ---
 function KanbanPage({ showToast }) {
@@ -9,7 +10,7 @@ function KanbanPage({ showToast }) {
   const [filterMode, setFilterMode] = useState('TODAY');
 
   const fetchTasks = () => {
-    fetch('http://localhost:8080/api/tasks').then(res => res.json()).then(data => setTasks(data));
+    fetchWithAuth('http://localhost:8080/api/tasks').then(res => res.json()).then(data => setTasks(data));
   };
 
   useEffect(() => { fetchTasks(); }, []);
@@ -25,7 +26,7 @@ function KanbanPage({ showToast }) {
     // Jeśli status się nie zmienił (użytkownik upuścił zadanie w tej samej kolumnie), nic nie robimy
     if (taskToUpdate.status === newStatus) return;
 
-    fetch(`http://localhost:8080/api/tasks/${taskToUpdate.id}`, {
+    fetchWithAuth(`http://localhost:8080/api/tasks/${taskToUpdate.id}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...taskToUpdate, status: newStatus }),
     }).then(() => {
       fetchTasks();

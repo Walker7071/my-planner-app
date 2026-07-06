@@ -30,4 +30,8 @@ public class Task {
     private String category;
     private String priority;
 
+    @ManyToOne
+    @JoinColumn(name = "user_id", nullable = false) // Kolumna w bazie, która połączy zadanie z użytkownikiem
+    private User user;
+
 }

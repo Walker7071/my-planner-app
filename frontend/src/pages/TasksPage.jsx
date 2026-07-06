@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../App.css';
+import { fetchWithAuth } from '../api';
 
 const getCurrentDateTimeLocal = () => {
   const now = new Date();
@@ -23,7 +24,7 @@ function TasksPage({ showToast }) {
   const [filterPriority, setFilterPriority] = useState('Wszystkie');
 
   useEffect(() => {
-    fetch('http://localhost:8080/api/tasks')
+    fetchWithAuth('http://localhost:8080/api/tasks')
       .then(res => res.json())
       .then(data => setTasks(data))
       .catch(err => console.error(err));
@@ -34,7 +35,7 @@ function TasksPage({ showToast }) {
     if (!title.trim()) return;
     const newTask = { title, description, status: "TODO", dueDate: dueDate ? dueDate : null, category, priority };
 
-    fetch('http://localhost:8080/api/tasks', {
+    fetchWithAuth('http://localhost:8080/api/tasks', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newTask),
     })
       .then(res => res.json())
@@ -48,7 +49,7 @@ function TasksPage({ showToast }) {
 
   const handleToggleStatus = (task) => {
     const newStatus = task.status === "TODO" ? "DONE" : "TODO";
-    fetch(`http://localhost:8080/api/tasks/${task.id}`, {
+    fetchWithAuth(`http://localhost:8080/api/tasks/${task.id}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...task, status: newStatus }),
     })
       .then(res => res.json())
@@ -64,7 +65,7 @@ function TasksPage({ showToast }) {
   };
 
   const handleDeleteTask = (id) => {
-    fetch(`http://localhost:8080/api/tasks/${id}`, { method: 'DELETE' })
+    fetchWithAuth(`http://localhost:8080/api/tasks/${id}`, { method: 'DELETE' })
       .then(() => {
         setTasks(tasks.filter(task => task.id !== id));
         // --- NOWOŚĆ: Toast po usunięciu ---

@@ -1144,3 +1144,81 @@ select.glass-input option {
   margin: 0;
   font-weight: 500;
 }
+
+/* =========================================
+   EKRAN LOGOWANIA (AUTH PAGE)
+   ========================================= */
+
+.auth-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 80vh;
+  width: 100%;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 40px 30px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  animation: scaleUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.25);
+}
+
+.auth-subtitle {
+  font-size: 0.9rem;
+  opacity: 0.7;
+  margin-top: 5px;
+  margin-bottom: 30px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.auth-form .glass-input {
+  width: 85%;
+  padding: 14px 20px;
+  font-size: 1rem;
+}
+
+.auth-submit-btn {
+  margin-top: 10px;
+  padding: 14px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  background: rgba(14, 165, 233, 0.2);
+  border-color: rgba(14, 165, 233, 0.4);
+  color: #38bdf8;
+}
+.auth-submit-btn:hover {
+  background: rgba(14, 165, 233, 0.4);
+  box-shadow: 0 0 20px rgba(14, 165, 233, 0.3);
+}
+
+.auth-switch {
+  margin-top: 25px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 15px;
+}
+
+.switch-link-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: color 0.2s;
+}
+.switch-link-btn:hover {
+  color: #38bdf8;
+  text-decoration: underline;
+}
+
+/* Wariant toasta dla błędów */
+.glass-toast.error {
+  border-left: 4px solid #ef4444; /* Czerwona krawędź błędu */
+}

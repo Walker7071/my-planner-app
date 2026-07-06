@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../App.css';
+import { fetchWithAuth } from '../api';
 
 function CalendarPage() {
   const { t, i18n } = useTranslation();
@@ -10,7 +11,7 @@ function CalendarPage() {
   const [selectedTasks, setSelectedTasks] = useState([]);
 
   useEffect(() => {
-    fetch('http://localhost:8080/api/tasks').then(res => res.json()).then(data => setTasks(data));
+    fetchWithAuth('http://localhost:8080/api/tasks').then(res => res.json()).then(data => setTasks(data));
   }, []);
 
   const nextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));

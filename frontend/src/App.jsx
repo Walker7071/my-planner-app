@@ -6,20 +6,20 @@ import DashboardPage from './pages/DashboardPage';
 import KanbanPage from './pages/KanbanPage';
 import CalendarPage from './pages/CalendarPage';
 import PomodoroPage from './pages/PomodoroPage';
+import AuthPage from './pages/AuthPage'; // <--- NOWY IMPORT
 import './App.css';
 
 function App() {
   const { t, i18n } = useTranslation();
-
-  // --- STAN DLA POWIADOMIEŃ (TOAST) ---
   const [toast, setToast] = useState(null);
+
+  // --- STAN AUTORYZACJI ---
+  // Przy starcie aplikacji sprawdzamy, czy w pamięci przeglądarki jest już zapisany token
+  const [token, setToken] = useState(localStorage.getItem('jwtToken') || null);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
-    // Po 3 sekundach powiadomienie samo znika
-    setTimeout(() => {
-      setToast(null);
-    }, 3000);
+    setTimeout(() => { setToast(null); }, 3000);
   };
 
   const toggleLanguage = () => {
@@ -28,6 +28,30 @@ function App() {
     showToast(newLang === 'pl' ? 'Zmieniono język na polski! 🇵🇱' : 'Language changed to English! 🇬🇧', 'info');
   };
 
+  // --- FUNKCJE LOGOWANIA I WYLOGOWANIA ---
+  const handleLoginSuccess = (newToken) => {
+    localStorage.setItem('jwtToken', newToken); // Zapisujemy token w przeglądarce
+    setToken(newToken); // Aktualizujemy stan, co odblokuje aplikację
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('jwtToken'); // Usuwamy token
+    setToken(null); // Blokujemy aplikację
+    showToast('Wylogowano pomyślnie. Do zobaczenia! 👋', 'info');
+  };
+
+  // --- BLOKADA DOSTĘPU ---
+  // Jeśli użytkownik nie ma tokena, widzi TYLKO ekran logowania
+  if (!token) {
+    return (
+      <div className="app-container">
+        <AuthPage onLoginSuccess={handleLoginSuccess} showToast={showToast} />
+        {toast && <div className={`glass-toast ${toast.type}`}>{toast.message}</div>}
+      </div>
+    );
+  }
+
+  // --- GŁÓWNA APLIKACJA (Dostępna po zalogowaniu) ---
   return (
     <Router>
       <div className="app-container">
@@ -65,13 +89,21 @@ function App() {
             <button onClick={toggleLanguage} className="glass-button-small" style={{ marginTop: '20px', width: '100%', fontSize: '0.85rem' }}>
               {t('menu.langToggle')}
             </button>
+
+            {/* --- NOWOŚĆ: Guzik wylogowywania --- */}
+            <button
+              onClick={handleLogout}
+              className="glass-button-small"
+              style={{ marginTop: '10px', width: '100%', fontSize: '0.85rem', borderColor: 'rgba(239, 68, 68, 0.4)', color: '#ef4444' }}
+            >
+              Wyloguj się
+            </button>
           </div>
         </nav>
 
         <main className="main-content">
           <Routes>
             <Route path="/" element={<DashboardPage />} />
-            {/* Przekazujemy funkcję showToast do zakładek, które jej potrzebują */}
             <Route path="/tasks" element={<TasksPage showToast={showToast} />} />
             <Route path="/kanban" element={<KanbanPage showToast={showToast} />} />
             <Route path="/calendar" element={<CalendarPage />} />
@@ -79,7 +111,6 @@ function App() {
           </Routes>
         </main>
 
-        {/* --- DYNAMICZNY SZKLANY TOAST --- */}
         {toast && (
           <div className={`glass-toast ${toast.type}`}>
             {toast.message}
