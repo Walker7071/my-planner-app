@@ -34,8 +34,9 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()
-                        .anyRequest().authenticated()
+                        .requestMatchers("/api/auth/**").permitAll() // Rejestracja i logowanie otwarte
+                        .requestMatchers("/api/**").authenticated()  // Prywatne dane wymagają tokena JWT
+                        .anyRequest().permitAll()                    // POZWALAMY NA POBRANIE PLIKÓW REACTA (HTML, JS, CSS)
                 )
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider)
