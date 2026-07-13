@@ -119,3 +119,15 @@ The application has been configured to serve the React frontend directly from th
 | `POST` | `/api/shutdown` | Gracefully shut down the server | ✅ Yes (JWT) |
 
 ---
+
+## 🛠️ Troubleshooting
+
+### Issue: Only the background loads, no windows are visible
+If you haven't used the app for a few days and see only the background after launching, your authentication token has likely expired, causing a client-side interruption.
+
+**How to fix it:**
+1. While on the blank background page, press **F12** to open Developer Tools.
+2. Go to the **Application** tab (you might need to click `>>` to find it).
+3. On the left sidebar, expand **Local Storage** and click on `http://localhost:8080`.
+4. Right-click on it and select **Clear**.
+5. Refresh the page (**F5**). The login screen will appear normally!
