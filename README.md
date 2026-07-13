@@ -1,4 +1,4 @@
-# 🌟 Glass Planner - Ultimate Task Management App
+# 🌟 Planner - Ultimate Task Management App
 
 ![React](https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
 ![Spring Boot](https://img.shields.io/badge/spring%20boot-%236DB33F.svg?style=for-the-badge&logo=spring&logoColor=white)
@@ -16,11 +16,11 @@ A modern, comprehensive, and visually stunning Task Management and Productivity 
 
 | Dashboard & Analytics | Kanban Board |
 | :---: | :---: |
-| ![Dashboard Screenshot](https://via.placeholder.com/600x350?text=Insert+Dashboard+Screenshot) | ![Kanban Screenshot](https://via.placeholder.com/600x350?text=Insert+Kanban+Screenshot) |
+| ![Dashboard Screenshot](screenshots/dashboard.png) | ![Kanban Screenshot](screenshots/kanban.png) |
 
 | JWT Authentication | Dark/Cyberpunk Themes |
 | :---: | :---: |
-| ![Auth Screenshot](https://via.placeholder.com/600x350?text=Insert+Login+Screenshot) | ![Theme Screenshot](https://via.placeholder.com/600x350?text=Insert+Theme+Screenshot) |
+| ![Auth Screenshot](screenshots/login.png) | ![Theme Screenshot](screenshots/theme.png) |
 
 ---
 
