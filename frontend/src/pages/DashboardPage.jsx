@@ -5,6 +5,18 @@ import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recha
 import '../App.css';
 import { fetchWithAuth } from '../api';
 
+// Customowy styl podpowiedzi po najechaniu myszką na wykres (żeby pasował do stylu glass)
+const CustomTooltip = ({ active, payload }) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="glass-chart-tooltip">
+        <p className="label">{`${payload[0].name} : ${payload[0].value}`}</p>
+      </div>
+    );
+  }
+  return null;
+};
+
 function DashboardPage() {
   const { t, i18n } = useTranslation();
   const [tasks, setTasks] = useState([]);
@@ -62,18 +74,6 @@ function DashboardPage() {
   const locale = i18n.language === 'pl' ? 'pl-PL' : 'en-US';
   const timeString = currentTime.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   const dateString = currentTime.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
-
-  // Customowy styl podpowiedzi po najechaniu myszką na wykres (żeby pasował do stylu glass)
-  const CustomTooltip = ({ active, payload }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="glass-chart-tooltip">
-          <p className="label">{`${payload[0].name} : ${payload[0].value}`}</p>
-        </div>
-      );
-    }
-    return null;
-  };
 
   return (
     <div className="glass-panel dashboard-container">

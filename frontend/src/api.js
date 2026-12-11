@@ -13,6 +13,13 @@ export const fetchWithAuth = (url, options = {}) => {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  // Zwracamy standardowy obiekt fetch z doklejonymi nagłówkami
-  return fetch(url, { ...options, headers });
+  // Zwracamy standardowy obiekt fetch z doklejonymi nagłówkami.
+  // Jeśli serwer odrzuci token (wygasł albo klucz się zmienił), czyścimy go i wracamy do ekranu logowania.
+  return fetch(url, { ...options, headers }).then((response) => {
+    if (token && (response.status === 401 || response.status === 403)) {
+      localStorage.removeItem('jwtToken');
+      window.location.reload();
+    }
+    return response;
+  });
 };

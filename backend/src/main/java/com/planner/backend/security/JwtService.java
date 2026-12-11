@@ -5,6 +5,9 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -17,9 +20,24 @@ import java.util.function.Function;
 @Service
 public class JwtService {
 
-    // Bardzo długi klucz szyfrujący (minimum 256 bitów) zapisany w formacie HEX
-    // W profesjonalnych apkach trzyma się to w zmiennych środowiskowych!
-    private static final String SECRET_KEY = "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970";
+    private static final Logger log = LoggerFactory.getLogger(JwtService.class);
+
+    private final Key signInKey;
+
+    /**
+     * The signing key comes from the JWT_SECRET environment variable (Base64, at least 256 bits),
+     * for example: openssl rand -base64 32
+     * If it is not set, a random key is generated at startup. The app still works,
+     * but tokens stop being valid after a restart.
+     */
+    public JwtService(@Value("${app.jwt.secret:}") String secret) {
+        if (secret == null || secret.isBlank()) {
+            log.warn("JWT_SECRET is not set - using a random key; users will have to log in again after a restart.");
+            this.signInKey = Keys.secretKeyFor(SignatureAlgorithm.HS256);
+        } else {
+            this.signInKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+        }
+    }
 
     // 1. Wyciąganie nazwy użytkownika (loginu) z tokena
     public String extractUsername(String token) {
@@ -70,7 +88,6 @@ public class JwtService {
 
     // Rozkodowywanie klucza do formatu czytelnego dla biblioteki JJWT
     private Key getSignInKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
-        return Keys.hmacShaKeyFor(keyBytes);
+        return signInKey;
     }
 }

@@ -1,5 +1,6 @@
 # 🌟 Planner - Ultimate Task Management App
 
+[![CI](https://github.com/Walker7071/my-planner-app/actions/workflows/ci.yml/badge.svg)](https://github.com/Walker7071/my-planner-app/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
 ![Spring Boot](https://img.shields.io/badge/spring%20boot-%236DB33F.svg?style=for-the-badge&logo=spring&logoColor=white)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-6DB33F?style=for-the-badge&logo=Spring-Security&logoColor=white)
@@ -11,8 +12,6 @@ A modern, comprehensive, and visually stunning Task Management and Productivity 
 ---
 
 ## 📸 Screenshots
-
-*(Replace the links below with paths to your actual screenshots)*
 
 | Dashboard & Analytics | Kanban Board |
 | :---: | :---: |
@@ -40,7 +39,7 @@ A modern, comprehensive, and visually stunning Task Management and Productivity 
 ## 🛠️ Technology Stack
 
 ### Frontend
-* **React 18** (Functional Components, Hooks)
+* **React 19** (Functional Components, Hooks)
 * **Vite** (Next-generation frontend tooling)
 * **Recharts** (Declarative charting library)
 * **i18next** (Internationalization)
@@ -48,8 +47,8 @@ A modern, comprehensive, and visually stunning Task Management and Productivity 
 * **CSS3** (Glassmorphism, CSS Variables, Animations)
 
 ### Backend
-* **Java 17+**
-* **Spring Boot 3** (Web, Data JPA, Security)
+* **Java 21**
+* **Spring Boot 4** (Web, Data JPA, Security)
 * **Spring Security & JWT** (Stateless authentication)
 * **H2 Database / PostgreSQL** (Data persistence)
 * **Maven** (Dependency management)
@@ -106,6 +105,16 @@ The application has been configured to serve the React frontend directly from th
 
 ---
 
+## ⚙️ Configuration
+
+| Variable | Description |
+| :--- | :--- |
+| `JWT_SECRET` | Base64 key (at least 256 bits) used to sign JWT tokens, for example generated with `openssl rand -base64 32`. **Set it for any real deployment.** If it is missing, the app generates a random key on every start, so it still works, but everyone has to log in again after a restart. |
+
+The embedded H2 database file (`szklany_planer_db.mv.db`) is created next to the application and is listed in `.gitignore`, so user data is never committed.
+
+---
+
 ## 🔒 API Endpoints Overview
 
 | Method | Endpoint | Description | Auth Required |
@@ -122,12 +131,6 @@ The application has been configured to serve the React frontend directly from th
 
 ## 🛠️ Troubleshooting
 
-### Issue: Only the background loads, no windows are visible
-If you haven't used the app for a few days and see only the background after launching, your authentication token has likely expired, causing a client-side interruption.
-
-**How to fix it:**
-1. While on the blank background page, press **F12** to open Developer Tools.
-2. Go to the **Application** tab (you might need to click `>>` to find it).
-3. On the left sidebar, expand **Local Storage** and click on `http://localhost:8080`.
-4. Right-click on it and select **Clear**.
-5. Refresh the page (**F5**). The login screen will appear normally!
+### Only the background loads, no windows are visible
+This used to happen when the saved authentication token had expired. The app now clears a rejected token automatically and shows the login screen.
+If you still see only the background, clear the site data manually: press **F12**, open **Application → Local Storage → `http://localhost:8080`**, choose **Clear** and refresh the page (**F5**).

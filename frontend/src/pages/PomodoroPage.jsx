@@ -24,6 +24,8 @@ function PomodoroPage({showToast}) {
       interval = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
     } else if (timeLeft === 0) {
       clearInterval(interval);
+      // The end of a countdown is a deliberate state transition (work <-> break), so setting state here is intended.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsActive(false);
       if (mode === 'WORK') {
         showToast(t('pomodoro.alertWorkDone'), 'success');
@@ -34,7 +36,7 @@ function PomodoroPage({showToast}) {
       }
     }
     return () => clearInterval(interval);
-  }, [isActive, timeLeft, mode, t]);
+  }, [isActive, timeLeft, mode, t, showToast]);
 
   const toggleTimer = () => setIsActive(!isActive);
   const resetTimer = () => { setIsActive(false); setTimeLeft(mode === 'WORK' ? 25 * 60 : 5 * 60); };
