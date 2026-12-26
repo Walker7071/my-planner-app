@@ -1,107 +1,87 @@
-import { useState, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
-import '../App.css';
-import { fetchWithAuth } from '../api';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ActivityForm, TaskForm } from '../components/forms';
+import { ExamForm } from '../components/studyForms';
+import TaskRow from '../components/TaskRow';
+import { Button, Empty, IconButton, Modal, PageHead, Panel, Tile } from '../components/ui';
+import { useList } from '../lib/api';
+import { addDays, addMonths, formatDay, today, weekDays, weekStart } from '../lib/dates';
+import { fmt } from '../lib/format';
+import { ACTIVITY_ICONS, MODULES, activityTone } from '../lib/modules';
+import { byUrgency, dayOfTask } from '../lib/tasks';
+import { useSize } from '../lib/useSize';
 
-function CalendarPage() {
-  const { t, i18n } = useTranslation();
-  const [tasks, setTasks] = useState([]);
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(null);
-  const [selectedTasks, setSelectedTasks] = useState([]);
+export default function CalendarPage() {
+  const [month, setMonth] = useState(() => `${today().slice(0, 8)}01`);
+  const [day, setDay] = useState(today);
+  const [form, setForm] = useState(null);
+  const [tasks, workouts, activities, exams] = [useList('tasks'), useList('workouts'), useList('activities'), useList('exams')];
 
-  useEffect(() => {
-    fetchWithAuth('http://localhost:8080/api/tasks').then(res => res.json()).then(data => setTasks(data));
-  }, []);
+  const events = useMemo(() => {
+    const map = new Map();
+    const put = (d, event) => { if (d) map.set(d, [...(map.get(d) ?? []), event]); };
+    exams.forEach((e) => put(e.startsAt.slice(0, 10), { key: `e${e.id}`, icon: MODULES.study.icon, tone: 'purple', text: e.title, exam: e }));
+    [...tasks].sort(byUrgency).forEach((x) => put(dayOfTask(x), { key: `t${x.id}`, icon: MODULES.plan.icon, tone: 'blue', task: true, text: x.title, done: x.status === 'DONE' }));
+    workouts.forEach((w) => put(w.date, { key: `w${w.id}`, icon: MODULES.gym.icon, tone: 'orange', text: w.name }));
+    activities.forEach((a) => put(a.startTime.slice(0, 10), {
+      key: `a${a.id}`, icon: ACTIVITY_ICONS[a.type], tone: activityTone(a.type), activity: a,
+      text: a.distanceM ? `${fmt(a.distanceM / 1000, 1)} km` : a.name || 'Activity',
+    }));
+    return map;
+  }, [tasks, workouts, activities, exams]);
 
-  const nextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
-  const prevMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
-
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-  let firstDay = new Date(year, month, 1).getDay();
-  firstDay = firstDay === 0 ? 6 : firstDay - 1;
-
-  // Dni tygodnia brane ze słownika
-  const weekDays = t('calendar.weekDays', { returnObjects: true });
-  const locale = i18n.language === 'pl' ? 'pl-PL' : 'en-US';
-  const monthName = currentDate.toLocaleString(locale, { month: 'long', year: 'numeric' });
-
-  const getTasksForDay = (day) => {
-    return tasks.filter(task => {
-      if (!task.dueDate) return false;
-      const taskDate = new Date(task.dueDate);
-      return taskDate.getDate() === day && taskDate.getMonth() === month && taskDate.getFullYear() === year;
-    });
-  };
-
-  const handleDayClick = (day, dayTasks) => {
-    setSelectedDate(new Date(year, month, day));
-    setSelectedTasks(dayTasks);
-  };
-
-  const closeModal = () => { setSelectedDate(null); setSelectedTasks([]); };
+  const first = weekStart(month);
+  const weeks = Math.ceil((new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate() + (new Date(`${month}T12:00`).getDay() + 6) % 7) / 7);
+  const move = (n) => setMonth(addMonths(month, n));
+  const dayTasks = tasks.filter((x) => dayOfTask(x) === day).sort(byUrgency);
+  const other = (events.get(day) ?? []).filter((e) => !e.task);
+  // As many entries as fit into a day; the month is as tall as the window.
+  const [ref, { width, height, rem }] = useSize();
+  const room = width < 40 * rem ? 3 : Math.max(2, Math.floor(((height / rem - 1.6) / weeks - 2.55) / 1.56));
 
   return (
-    <div className="glass-panel calendar-container">
-      <div className="calendar-header">
-        <button onClick={prevMonth} className="glass-button-small">◀</button>
-        <h1 style={{ margin: 0, textTransform: 'capitalize' }}>🗓️ {monthName}</h1>
-        <button onClick={nextMonth} className="glass-button-small">▶</button>
-      </div>
-
-      <div className="calendar-grid">
-        {weekDays.map(day => <div key={day} className="calendar-weekday">{day}</div>)}
-        {Array.from({ length: firstDay }).map((_, i) => <div key={`blank-${i}`} className="calendar-day empty"></div>)}
-
-        {Array.from({ length: daysInMonth }).map((_, i) => {
-          const day = i + 1;
-          const dayTasks = getTasksForDay(day);
-          const pendingCount = dayTasks.filter(t => t.status !== 'DONE').length;
-          const doneCount = dayTasks.filter(t => t.status === 'DONE').length;
-          const isToday = new Date().getDate() === day && new Date().getMonth() === month && new Date().getFullYear() === year;
-
-          return (
-            <div key={day} className={`calendar-day clickable ${isToday ? 'today' : ''}`} onClick={() => handleDayClick(day, dayTasks)}>
-              <span className="day-number">{day}</span>
-              <div className="task-dots">
-                {Array.from({ length: pendingCount }).map((_, idx) => <span key={`pending-${idx}`} className="dot dot-pending"></span>)}
-                {Array.from({ length: doneCount }).map((_, idx) => <span key={`done-${idx}`} className="dot dot-done"></span>)}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {selectedDate && (
-        <div className="glass-modal-overlay" onClick={closeModal}>
-          <div className="glass-modal-content" onClick={(e) => e.stopPropagation()}>
-            <button className="close-modal-btn" onClick={closeModal}>✕</button>
-            <h2 style={{ marginTop: 0, borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '15px' }}>
-              {t('calendar.tasksOn')} {selectedDate.toLocaleDateString(locale)}
-            </h2>
-            {selectedTasks.length === 0 ? (
-              <p style={{ textAlign: 'center', opacity: 0.6 }}>{t('calendar.emptyDay')}</p>
-            ) : (
-              <div className="task-list" style={{ maxHeight: '400px' }}>
-                {selectedTasks.map(task => (
-                  <div key={task.id} className="task-item">
-                    <div className="task-info">
-                      <h3>{task.title}</h3>
-                      {task.description && <p>{task.description}</p>}
-                    </div>
-                    <span className={`status ${task.status.toLowerCase()}`}>{task.status}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+    <div className="page fit">
+      <PageHead title={formatDay(month, { month: 'long', year: 'numeric' })}>
+        <Button onClick={() => { setMonth(`${today().slice(0, 8)}01`); setDay(today()); }}>Today</Button>
+        <IconButton icon={ChevronLeft} label="Previous month" onClick={() => move(-1)} />
+        <IconButton icon={ChevronRight} label="Next month" onClick={() => move(1)} />
+      </PageHead>
+      <div className="calendar grow">
+        <div ref={ref} className="month panel" style={{ '--weeks': weeks }}>
+          {weekDays(first).map((d) => <span key={d} className="month-head">{formatDay(d, { weekday: 'short' })}</span>)}
+          {Array.from({ length: weeks * 7 }, (_, i) => addDays(first, i)).map((d) => {
+            const list = events.get(d) ?? [];
+            return (
+              <button key={d} type="button" aria-pressed={d === day} onClick={() => setDay(d)}
+                aria-label={`${formatDay(d, { day: 'numeric', month: 'long' })}, entries: ${list.length}`}
+                className={`month-day${d.slice(0, 7) !== month.slice(0, 7) ? ' other' : ''}${d === today() ? ' today' : ''}`}>
+                <b>{Number(d.slice(8))}</b>
+                {list.slice(0, list.length > room ? room - 1 : room).map((e) => <Entry key={e.key} event={e} />)}
+                {list.length > room && <span className="event more">+{list.length - room + 1}</span>}
+              </button>
+            );
+          })}
         </div>
+        <Panel title={formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' })} action={<Link to={`/?day=${day}`}>Full day</Link>}>
+          {!dayTasks.length && !other.length && <Empty>Nothing planned.</Empty>}
+          <ul className="rows">
+            {dayTasks.map((x) => <TaskRow key={x.id} task={x} showDay={false} onEdit={(task) => setForm({ task })} />)}
+            {other.map((e) => (
+              <li key={e.key} className="line"><Tile icon={e.icon} tone={e.tone} /><span>{e.text}</span>
+                {(e.activity || e.exam) && <Button quiet onClick={() => setForm({ activity: e.activity, exam: e.exam })}>Edit</Button>}</li>
+            ))}
+          </ul>
+          <Button onClick={() => setForm({ task: null })}><Plus />Add task</Button>
+        </Panel>
+      </div>
+      {form && (
+        <Modal title={form.activity ? 'Activity' : form.exam ? form.exam.title : 'Task'} onClose={() => setForm(null)}>
+          {form.activity ? <ActivityForm activity={form.activity} onDone={() => setForm(null)} /> : form.exam ? <ExamForm exam={form.exam} onDone={() => setForm(null)} /> : <TaskForm task={form.task ?? undefined} date={day} onDone={() => setForm(null)} />}
+        </Modal>
       )}
     </div>
   );
 }
 
-export default CalendarPage;
+const Entry = ({ event }) => <span data-tone={event.tone} className={event.done ? 'event done' : 'event'}><event.icon aria-hidden="true" /><span>{event.text}</span></span>;

@@ -1,37 +1,42 @@
 package com.planner.backend.model;
 
-import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
 
 @Entity
 @Table(name = "tasks")
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class Task {
+@Getter
+@Setter
+public class Task extends BaseEntity {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @Column(nullable = false)
+    @NotBlank
     private String title;
 
+    @Column(length = 4000)
     private String description;
 
-    @Column(nullable = false)
-    private String status;
+    @NotNull
+    @Pattern(regexp = "TODO|IN_PROGRESS|DONE")
+    private String status = "TODO";
 
     private LocalDateTime dueDate;
 
     private String category;
-    private String priority;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id", nullable = false) // Kolumna w bazie, która połączy zadanie z użytkownikiem
-    private User user;
+    @Pattern(regexp = "HIGH|MEDIUM|LOW")
+    private String priority = "MEDIUM";
 
+    /** Recurrence: completing the task creates its next occurrence. */
+    @Pattern(regexp = "NONE|DAILY|WEEKLY|MONTHLY")
+    private String repeat = "NONE";
+
+    /** Set by the server when the task becomes DONE. */
+    private LocalDateTime completedAt;
 }

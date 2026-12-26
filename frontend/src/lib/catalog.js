@@ -1,0 +1,20 @@
+export const CATEGORIES = [{ id: 'Work', label: 'Work', tone: 'indigo' }, { id: 'University', label: 'University', tone: 'purple' }, { id: 'Home', label: 'Home', tone: 'mint' }, { id: 'Other', label: 'Other', tone: 'gray' }];
+export const PRIORITIES = [{ id: 'HIGH', label: 'High' }, { id: 'MEDIUM', label: 'Medium' }, { id: 'LOW', label: 'Low' }];
+export const REPEATS = [{ id: 'NONE', label: 'Does not repeat' }, { id: 'DAILY', label: 'Every day' }, { id: 'WEEKLY', label: 'Every week' }, { id: 'MONTHLY', label: 'Every month' }];
+export const STATUSES = [{ id: 'TODO', label: 'To do', tone: 'indigo' }, { id: 'IN_PROGRESS', label: 'In progress', tone: 'yellow' }, { id: 'DONE', label: 'Done', tone: 'green' }];
+export const ACTIVITY_TYPES = [
+  { id: 'RUN', label: 'Run' }, { id: 'BIKE', label: 'Ride' }, { id: 'WALK', label: 'Walk' },
+  { id: 'SWIM', label: 'Swim' }, { id: 'STRENGTH', label: 'Strength' }, { id: 'OTHER', label: 'Other' },
+];
+export const MOODS = [{ id: 1, label: 'Awful' }, { id: 2, label: 'Poor' }, { id: 3, label: 'Okay' }, { id: 4, label: 'Good' }, { id: 5, label: 'Great' }];
+
+const group = (muscle, names) => names.map((label) => ({ label, muscle }));
+export const EXERCISES = [
+  ...group('Chest', ['Bench press', 'Dumbbell bench press', 'Incline press', 'Chest fly', 'Push-ups']),
+  ...group('Back', ['Deadlift', 'Pull-ups', 'Barbell row', 'Dumbbell row', 'Lat pulldown']),
+  ...group('Legs', ['Squat', 'Front squat', 'Romanian deadlift', 'Lunges', 'Leg press', 'Hip thrust', 'Leg curl', 'Leg extension', 'Calf raise']),
+  ...group('Shoulders', ['Overhead press', 'Dumbbell shoulder press', 'Lateral raise', 'Face pull']),
+  ...group('Arms', ['Barbell curl', 'Dumbbell curl', 'Triceps pushdown', 'Dips', 'Skull crusher']),
+  ...group('Core', ['Plank', 'Cable crunch', 'Hanging leg raise']),
+];
+export const MUSCLES = [{ label: 'Chest' }, { label: 'Back' }, { label: 'Legs' }, { label: 'Shoulders' }, { label: 'Arms' }, { label: 'Core' }];

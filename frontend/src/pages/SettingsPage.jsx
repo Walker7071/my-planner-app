@@ -1,0 +1,140 @@
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
+import { CircleAlert, CircleCheck, Contrast, Database, Download, Power, RefreshCw, Target, Zap } from 'lucide-react';
+import { Button, Field, FormActions, NumberField, PageHead, Panel } from '../components/ui';
+import { api, errorText, useAction, useSettings } from '../lib/api';
+import { num } from '../lib/format';
+import { setTheme, useTheme } from '../lib/theme';
+import { toast } from '../lib/toast';
+import { useFields } from '../lib/useFields';
+
+export default function SettingsPage() {
+  return (
+    <div className="page">
+      <PageHead title="Settings" />
+      <div className="thirds settings"><Goals /><Strava /><div className="stack"><Appearance /><Program /></div></div>
+    </div>
+  );
+}
+
+const GOALS = ['weightGoal', 'height', 'weekKmGoal', 'weekGymGoal'];
+
+function Goals() {
+  const saved = useSettings();
+  const save = useAction((values) => api('settings', { method: 'PUT', body: values }), ['settings']);
+  const { values: v, field } = useFields(saved);
+  const submit = (e) => {
+    e.preventDefault();
+    // Numbers are stored with a decimal point, whatever was typed. Settings from other pages are not sent.
+    save.mutate(Object.fromEntries(GOALS.map((key) => [key, String(num(v[key]) ?? '')])), { onSuccess: () => toast('Saved') });
+  };
+  return (
+    <Panel title="Goals" icon={Target} tone="pink">
+      <form className="form" onSubmit={submit}>
+        <NumberField label="Target weight (kg)" {...field('weightGoal')} />
+        <NumberField label="Height (cm)" hint="Used for BMI" {...field('height')} />
+        <NumberField label="Running per week (km)" {...field('weekKmGoal')} />
+        <NumberField label="Gym workouts per week" {...field('weekGymGoal')} />
+        <FormActions busy={save.isPending} label="Save goals" />
+      </form>
+    </Panel>
+  );
+}
+
+function Strava() {
+  const [params, setParams] = useSearchParams();
+  const status = useQuery({ queryKey: ['integrations'], queryFn: () => api('integrations') }).data?.strava;
+  const sync = useAction((days) => api(`integrations/strava/sync${days ? `?days=${days}` : ''}`, { method: 'POST' }), ['integrations', 'activities']);
+  const connect = useAction((body) => api('integrations/strava', { method: 'PUT', body }), ['integrations']);
+  const disconnect = useAction(() => api('integrations/strava', { method: 'DELETE' }), ['integrations']);
+  const { values, field } = useFields({ clientId: '', clientSecret: '' });
+
+  // Strava returns here after its consent screen.
+  const result = params.get('strava');
+  const { mutate: startSync } = sync;
+  useEffect(() => {
+    if (!result) return;
+    setParams({}, { replace: true });
+    if (result === 'connected') {
+      toast('Strava connected. Importing activities.');
+      startSync(null);
+    } else {
+      toast(result === 'denied' ? 'Strava was not given permission.' : errorText(result), { error: true });
+    }
+  }, [result, setParams, startSync]);
+
+  if (!status) return <Panel title="Strava" icon={Zap} tone="orange" />;
+  if (status.connected) {
+    const { lastSync, error, report } = status;
+    return (
+      <Panel title="Strava" icon={Zap} tone="orange">
+        <p className="sync-state">{error ? <CircleAlert aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
+          {error ? errorText(error) : lastSync ? `Synced: ${new Date(lastSync).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Connected. Nothing has been imported yet.'}</p>
+        {report && <p className="muted">Activities checked: {report.activities}</p>}
+        <div className="button-row">
+          <Button primary disabled={sync.isPending} onClick={() => sync.mutate(null)}><RefreshCw className={sync.isPending ? 'spin' : ''} />{sync.isPending ? 'Importing…' : 'Sync now'}</Button>
+          <Button disabled={sync.isPending} onClick={() => sync.mutate(365)}>Import a full year</Button>
+          <Button quiet onClick={() => window.confirm('Disconnect the account? Imported activities stay in the planner.') && disconnect.mutate()}>Disconnect</Button>
+        </div>
+        <p className="muted small">While the program is running, new activities arrive by themselves every hour.</p>
+      </Panel>
+    );
+  }
+  const submit = (e) => {
+    e.preventDefault();
+    connect.mutate(values, { onSuccess: () => { window.location.href = '/api/integrations/strava/authorize'; } });
+  };
+  return (
+    <Panel title="Strava" icon={Zap} tone="orange">
+      <form className="form" onSubmit={submit}>
+        <ol className="wide steps">
+          <li>Create an app on this page (Strava requires a paid subscription for it): <a href="https://www.strava.com/settings/api" target="_blank" rel="noreferrer">strava.com/settings/api</a></li>
+          <li>In “Authorization Callback Domain” enter localhost.</li>
+          <li>Copy the Client ID and Client Secret here.</li>
+        </ol>
+        <Field label="Client ID" autoComplete="off" required={!status.configured} {...field('clientId')} />
+        <Field label="Client Secret" type="password" autoComplete="off" required={!status.configured} {...field('clientSecret')} />
+        <div className="form-actions">
+          {status.configured && <a className="btn" href="/api/integrations/strava/authorize">Sign in with the saved key</a>}
+          <Button primary type="submit" disabled={connect.isPending || !values.clientId}>Connect Strava</Button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
+const THEMES = [{ id: 'dark', label: 'Black' }, { id: 'light', label: 'White' }];
+
+function Appearance() {
+  const theme = useTheme();
+  return (
+    <Panel title="Theme" icon={Contrast} tone="indigo">
+      <div className="themes" role="group" aria-label="Theme">
+        {THEMES.map(({ id, label }) => (
+          <button key={id} type="button" data-look={id} aria-pressed={theme === id} onClick={() => setTheme(id)}>
+            <span className="look" aria-hidden="true"><i data-tone="blue" /><i data-tone="orange" /><i data-tone="green" /><i data-tone="pink" /></span>{label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Everything grows and shrinks with the window. F11 turns full screen on and off.</p>
+    </Panel>
+  );
+}
+
+function Program() {
+  const [off, setOff] = useState(false);
+  const shutdown = useAction(() => api('shutdown', { method: 'POST' }));
+  if (off) {
+    return <div className="boot over"><h1>The program is off</h1><p>You can close this window.</p></div>;
+  }
+  return (
+    <Panel title="Data and program" icon={Database} tone="mint">
+      <p className="muted">Everything is stored only on this computer, in the .my-planner folder of your user directory.</p>
+      <div className="button-row">
+        <a className="btn" href="/api/backup" download><Download aria-hidden="true" />Download a backup</a>
+        <Button onClick={() => shutdown.mutate(undefined, { onSuccess: () => { setOff(true); window.close(); } })}><Power />Turn the program off</Button>
+      </div>
+    </Panel>
+  );
+}

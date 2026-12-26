@@ -1,157 +1,145 @@
-import { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, NavLink } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useQueries } from '@tanstack/react-query';
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { CalendarDays, ChartColumn, Contrast, Ellipsis, Maximize, Minimize, Plus, Settings, Sun, Timer } from 'lucide-react';
+import { Button, Tile, Toast } from './components/ui';
+import QuickAdd from './components/QuickAdd';
+import { LISTS, listQuery } from './lib/api';
+import { clock } from './lib/format';
+import { FocusProvider } from './components/FocusProvider';
+import { useFocusTimer } from './lib/focus';
+import { MODULES } from './lib/modules';
+import { setTheme, useTheme } from './lib/theme';
+import TodayPage from './pages/TodayPage';
 import TasksPage from './pages/TasksPage';
-import DashboardPage from './pages/DashboardPage';
-import KanbanPage from './pages/KanbanPage';
 import CalendarPage from './pages/CalendarPage';
-import PomodoroPage from './pages/PomodoroPage';
-import AuthPage from './pages/AuthPage'; // <--- NOWY IMPORT
-import './App.css';
-import { fetchWithAuth } from './api';
+import FocusPage from './pages/FocusPage';
+import GymPage from './pages/GymPage';
+import RunPage from './pages/RunPage';
+import WeightPage from './pages/WeightPage';
+import HabitsPage from './pages/HabitsPage';
+import StudyPage from './pages/StudyPage';
+import StatsPage from './pages/StatsPage';
+import SettingsPage from './pages/SettingsPage';
 
-function App() {
-  const { t, i18n } = useTranslation();
-  const [toast, setToast] = useState(null);
+// `tab` pages are always in reach on a phone, the rest is behind "More".
+const PAGES = [
+  { path: '/', label: 'Today', icon: Sun, tone: 'yellow', page: TodayPage, tab: true },
+  { path: '/tasks', ...MODULES.plan, page: TasksPage, tab: true },
+  { path: '/calendar', label: 'Calendar', icon: CalendarDays, tone: 'red', page: CalendarPage },
+  { path: '/study', ...MODULES.study, page: StudyPage },
+  { path: '/focus', label: 'Focus', icon: Timer, tone: 'indigo', page: FocusPage },
+  { path: '/habits', ...MODULES.mind, page: HabitsPage },
+  { path: '/gym', ...MODULES.gym, page: GymPage, tab: true, gap: true },
+  { path: '/running', ...MODULES.run, page: RunPage },
+  { path: '/weight', ...MODULES.body, page: WeightPage, tab: true },
+  { path: '/stats', label: 'Statistics', icon: ChartColumn, tone: 'mint', page: StatsPage, gap: true },
+  { path: '/settings', label: 'Settings', icon: Settings, tone: 'gray', page: SettingsPage },
+];
 
-  // --- STAN AUTORYZACJI ---
-  // Przy starcie aplikacji sprawdzamy, czy w pamięci przeglądarki jest już zapisany token
-  const [token, setToken] = useState(localStorage.getItem('jwtToken') || null);
+// The page has the colour of its icon, apart from these two, whose icons would make dull or glaring buttons.
+const ACCENTS = { '/': 'blue', '/settings': 'blue' };
 
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => { setToast(null); }, 3000);
-  };
+export default function App() {
+  const lists = useQueries({ queries: LISTS.map(listQuery) });
+  const failed = lists.some((q) => q.isError && !q.data);
 
-  const toggleLanguage = () => {
-    const newLang = i18n.language === 'pl' ? 'en' : 'pl';
-    i18n.changeLanguage(newLang);
-    showToast(newLang === 'pl' ? 'Zmieniono język na polski! 🇵🇱' : 'Language changed to English! 🇬🇧', 'info');
-  };
-
-  // --- FUNKCJE LOGOWANIA I WYLOGOWANIA ---
-  const handleLoginSuccess = (newToken) => {
-    localStorage.setItem('jwtToken', newToken); // Zapisujemy token w przeglądarce
-    setToken(newToken); // Aktualizujemy stan, co odblokuje aplikację
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('jwtToken'); // Usuwamy token
-    setToken(null); // Blokujemy aplikację
-    showToast('Wylogowano pomyślnie. Do zobaczenia! 👋', 'info');
-  };
-
-  const handleExitApp = () => {
-      showToast('Wyłączanie programu...', 'info');
-
-      fetchWithAuth('/api/shutdown', { method: 'POST' })
-        .then(() => {
-          // Czekamy sekundę, by serwer zdążył odesłać odpowiedź, zanim się ubije
-          setTimeout(() => {
-            // Próbujemy zamknąć okno
-            window.close();
-
-            // Jeśli przeglądarka zablokuje zamknięcie, podmieniamy cały ekran na komunikat
-            document.body.innerHTML = `
-              <div style="display:flex; justify-content:center; align-items:center; height:100vh; background-color:#0f172a; color:white; font-family:sans-serif; flex-direction:column;">
-                <h1>Serwer wyłączony 🔌</h1>
-                <p style="opacity: 0.7;">Możesz teraz bezpiecznie zamknąć to okno klikając 'X'.</p>
-              </div>
-            `;
-          }, 800);
-        })
-        .catch(() => {
-          showToast('Serwer został już wyłączony lub wystąpił błąd.', 'error');
-        });
-    };
-
-  // --- BLOKADA DOSTĘPU ---
-  // Jeśli użytkownik nie ma tokena, widzi TYLKO ekran logowania
-  if (!token) {
+  if (failed) {
     return (
-      <div className="app-container">
-        <AuthPage onLoginSuccess={handleLoginSuccess} showToast={showToast} />
-        {toast && <div className={`glass-toast ${toast.type}`}>{toast.message}</div>}
+      <div className="boot">
+        <h1>Cannot reach the program</h1>
+        <p>Start My Planner again, then reload this window.</p>
+        <Button primary onClick={() => lists.forEach((q) => q.refetch())}>Try again</Button>
       </div>
     );
   }
+  if (lists.some((q) => q.isPending)) return <div className="boot" aria-busy="true" />;
+  return <FocusProvider><Shell /></FocusProvider>;
+}
 
-  // --- GŁÓWNA APLIKACJA (Dostępna po zalogowaniu) ---
+function Shell() {
+  const { pathname } = useLocation();
+  const [adding, setAdding] = useState(false);
+  const [menuFor, setMenuFor] = useState(null); // the path on which the phone menu was opened; navigating closes it
+  const menuOpen = menuFor === pathname;
+  const current = PAGES.find((p) => p.path === pathname);
+
+  useEffect(() => {
+    document.title = current ? `${current.label} · My Planner` : 'My Planner';
+    window.scrollTo(0, 0);
+  }, [current]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      const typing = e.target.closest?.('input, textarea, select, dialog');
+      if (e.key === 'n' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setAdding(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
-    <Router>
-      <div className="app-container">
-
-        <nav className="glass-sidebar">
-          <h2>{t('menu.title')}</h2>
-
-          <div className="nav-links">
-            <NavLink to="/" className={({isActive}) => isActive ? "nav-item active" : "nav-item"}>
-              {t('menu.dashboard')}
+    <div className="shell" data-tone={ACCENTS[pathname] ?? current?.tone}>
+      <nav className={menuOpen ? 'nav open' : 'nav'} aria-label="Menu">
+        <div className="brand"><img src="/favicon.svg" alt="" />My Planner</div>
+        <Button primary className="nav-add" onClick={() => setAdding(true)} title="Shortcut: N key"><Plus />Add</Button>
+        <div className="nav-links">
+          {PAGES.map(({ path, label, icon, tone, tab, gap }) => (
+            <NavLink key={path} to={path} end className={`nav-link${tab ? ' tab' : ''}${gap ? ' gap' : ''}`}>
+              <Tile icon={icon} tone={tone} /><span>{label}</span>
             </NavLink>
-            <NavLink to="/tasks" className={({isActive}) => isActive ? "nav-item active" : "nav-item"}>
-              {t('menu.tasks')}
-            </NavLink>
-            <NavLink to="/kanban" className={({isActive}) => isActive ? "nav-item active" : "nav-item"}>
-              {t('menu.kanban')}
-            </NavLink>
-            <NavLink to="/calendar" className={({isActive}) => isActive ? "nav-item active" : "nav-item"}>
-              {t('menu.calendar')}
-            </NavLink>
-            <NavLink to="/pomodoro" className={({isActive}) => isActive ? "nav-item active" : "nav-item"}>
-              {t('menu.pomodoro')}
-            </NavLink>
-          </div>
-
-          <div className="theme-selector">
-            <p>{t('menu.theme')}</p>
-            <div className="theme-buttons">
-              <button onClick={() => { document.body.className = ''; showToast('Motyw domyślny 🌌', 'info'); }} title="Domyślny" className="theme-btn default"></button>
-              <button onClick={() => { document.body.className = 'theme-forest'; showToast('Motyw: Mroczny Las 🌲', 'info'); }} title="Mroczny Las" className="theme-btn forest"></button>
-              <button onClick={() => { document.body.className = 'theme-cyberpunk'; showToast('Motyw: Cyberpunk ⚡', 'info'); }} title="Cyberpunk" className="theme-btn cyberpunk"></button>
-              <button onClick={() => { document.body.className = 'theme-sunset'; showToast('Motyw: Złoty Zachód ☀️', 'info'); }} title="Złoty Zachód" className="theme-btn sunset"></button>
-            </div>
-
-            <button onClick={toggleLanguage} className="glass-button-small" style={{ marginTop: '20px', width: '100%', fontSize: '0.85rem' }}>
-              {t('menu.langToggle')}
-            </button>
-
-            {/* --- NOWOŚĆ: Guzik wylogowywania --- */}
-            <button
-              onClick={handleLogout}
-              className="glass-button-small"
-              style={{ marginTop: '10px', width: '100%', fontSize: '0.85rem', borderColor: 'rgba(239, 68, 68, 0.4)', color: '#ef4444' }}
-            >
-              Wyloguj się
-            </button>
-            <button
-              onClick={handleExitApp}
-              className="glass-button-small"
-              style={{ marginTop: '10px', width: '100%', fontSize: '0.85rem', backgroundColor: 'rgba(239, 68, 68, 0.2)', borderColor: '#ef4444', color: '#ef4444' }}
-            >
-              Wyłącz program
-            </button>
-          </div>
-        </nav>
-
-        <main className="main-content">
-          <Routes>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/tasks" element={<TasksPage showToast={showToast} />} />
-            <Route path="/kanban" element={<KanbanPage showToast={showToast} />} />
-            <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/pomodoro" element={<PomodoroPage showToast={showToast} />} />
-          </Routes>
-        </main>
-
-        {toast && (
-          <div className={`glass-toast ${toast.type}`}>
-            {toast.message}
-          </div>
-        )}
-
-      </div>
-    </Router>
+          ))}
+          <ViewButtons />
+          <button type="button" className="nav-link more" aria-expanded={menuOpen} onClick={() => setMenuFor(menuOpen ? null : pathname)}>
+            <Tile icon={Ellipsis} tone="gray" /><span>More</span>
+          </button>
+        </div>
+        <FocusBadge />
+      </nav>
+      <main>
+        <Routes>
+          {PAGES.map(({ path, page: Page }) => <Route key={path} path={path} element={<Page />} />)}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+      <button type="button" className="fab" aria-label="Add" onClick={() => setAdding(true)}><Plus /></button>
+      {adding && <QuickAdd onClose={() => setAdding(false)} />}
+      <Toast />
+    </div>
   );
 }
 
-export default App;
+const onFullscreen = (listener) => {
+  document.addEventListener('fullscreenchange', listener);
+  return () => document.removeEventListener('fullscreenchange', listener);
+};
+
+/** Black or white, and full screen. */
+function ViewButtons() {
+  const dark = useTheme() === 'dark';
+  const full = useSyncExternalStore(onFullscreen, () => document.fullscreenElement !== null);
+  return (
+    <>
+      <button type="button" className="nav-link gap" onClick={() => setTheme(dark ? 'light' : 'dark')}>
+        <Tile icon={Contrast} tone="gray" /><span>{dark ? 'White theme' : 'Black theme'}</span>
+      </button>
+      <button type="button" className="nav-link wide-only" onClick={() => (full ? document.exitFullscreen() : document.documentElement.requestFullscreen())}>
+        <Tile icon={full ? Minimize : Maximize} tone="gray" /><span>{full ? 'Leave full screen' : 'Full screen'}</span>
+      </button>
+    </>
+  );
+}
+
+/** Keeps a running focus timer in sight on every page. */
+function FocusBadge() {
+  const timer = useFocusTimer();
+  if (!timer.running) return null;
+  return (
+    <NavLink to="/focus" className="focus-badge">
+      <b>{clock(timer.left)}</b> {timer.mode === 'work' ? 'of focus' : 'of break'}
+    </NavLink>
+  );
+}

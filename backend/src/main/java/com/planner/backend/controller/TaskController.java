@@ -1,70 +1,52 @@
 package com.planner.backend.controller;
 
 import com.planner.backend.model.Task;
-import com.planner.backend.model.User;
 import com.planner.backend.repository.TaskRepository;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
+import java.time.LocalDateTime;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/tasks")
-@CrossOrigin(origins = "http://localhost:5173")
-public class TaskController {
+public class TaskController extends CrudController<Task> {
 
-    private final TaskRepository taskRepository;
-
-    public TaskController(TaskRepository taskRepository) {
-        this.taskRepository = taskRepository;
+    public TaskController(TaskRepository repository) {
+        super(repository);
     }
 
-    // --- FUNKCJA POMOCNICZA: Pobiera aktualnie zalogowanego użytkownika ---
-    private User getCurrentUser() {
-        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    @Override
+    protected void beforeSave(Task existing, Task task) {
+        boolean wasDone = existing != null && "DONE".equals(existing.getStatus());
+        if (!"DONE".equals(task.getStatus())) {
+            task.setCompletedAt(null);
+            return;
+        }
+        task.setCompletedAt(wasDone ? existing.getCompletedAt() : LocalDateTime.now());
+        if (!wasDone && task.getRepeat() != null && !"NONE".equals(task.getRepeat())) {
+            repository.save(nextOccurrence(task));
+            // The finished copy stops repeating, so reopening and closing it does not create duplicates.
+            task.setRepeat("NONE");
+        }
     }
 
-    @GetMapping
-    public List<Task> getAllTasks() {
-        // Pobieramy tylko zadania aktualnie zalogowanego użytkownika!
-        // Uwaga: W TaskRepository musimy dodać odpowiednią metodę (krok 3 poniżej)
-        return taskRepository.findByUser(getCurrentUser());
-    }
+    private static Task nextOccurrence(Task task) {
+        Task next = new Task();
+        next.setTitle(task.getTitle());
+        next.setDescription(task.getDescription());
+        next.setCategory(task.getCategory());
+        next.setPriority(task.getPriority());
+        next.setRepeat(task.getRepeat());
 
-    @PostMapping
-    public Task createTask(@RequestBody Task task) {
-        // Przed zapisaniem zadania, przypisujemy je do twórcy
-        task.setUser(getCurrentUser());
-        return taskRepository.save(task);
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<Task> updateTask(@PathVariable Long id, @RequestBody Task updatedTask) {
-        return taskRepository.findById(id).map(task -> {
-            // Upewniamy się, że użytkownik edytuje SWOJE zadanie
-            if (!task.getUser().getId().equals(getCurrentUser().getId())) {
-                throw new RuntimeException("Brak dostępu do tego zadania!");
-            }
-            task.setTitle(updatedTask.getTitle());
-            task.setDescription(updatedTask.getDescription());
-            task.setStatus(updatedTask.getStatus());
-            task.setDueDate(updatedTask.getDueDate());
-            task.setCategory(updatedTask.getCategory());
-            task.setPriority(updatedTask.getPriority());
-            return ResponseEntity.ok(taskRepository.save(task));
-        }).orElse(ResponseEntity.notFound().build());
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Object> deleteTask(@PathVariable Long id) {
-        return taskRepository.findById(id).map(task -> {
-            // Upewniamy się, że użytkownik usuwa SWOJE zadanie
-            if (!task.getUser().getId().equals(getCurrentUser().getId())) {
-                throw new RuntimeException("Brak dostępu do tego zadania!");
-            }
-            taskRepository.delete(task);
-            return ResponseEntity.noContent().build();
-        }).orElse(ResponseEntity.notFound().build());
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime due = task.getDueDate() != null ? task.getDueDate() : now;
+        do {
+            due = switch (task.getRepeat()) {
+                case "DAILY" -> due.plusDays(1);
+                case "WEEKLY" -> due.plusWeeks(1);
+                default -> due.plusMonths(1);
+            };
+        } while (due.toLocalDate().isBefore(now.toLocalDate()));
+        next.setDueDate(due);
+        return next;
     }
 }

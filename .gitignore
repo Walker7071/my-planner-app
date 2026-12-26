@@ -10,7 +10,8 @@
 # Build output
 backend/target/
 frontend/node_modules/
-frontend/dist/
+backend/src/main/resources/static/
+dist/
 
 # Local secrets
 .env

@@ -1,159 +1,102 @@
-import { useState, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
-import '../App.css';
-import { fetchWithAuth } from '../api';
+import { useState } from 'react';
+import { CalendarClock, CircleAlert, CircleCheck, CircleDashed, Inbox, LoaderCircle, Plus, Sun } from 'lucide-react';
+import { TaskForm } from '../components/forms';
+import TaskRow from '../components/TaskRow';
+import { Button, Empty, Modal, PageHead, Panel, Segmented, Tile } from '../components/ui';
+import { useList } from '../lib/api';
+import { CATEGORIES, PRIORITIES, STATUSES } from '../lib/catalog';
+import { formatDay, timeOf, today } from '../lib/dates';
+import { byUrgency, dayOfTask, isLate, useSetStatus } from '../lib/tasks';
 
-const getCurrentDateTimeLocal = () => {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  return now.toISOString().slice(0, 16);
-};
-
-// --- ZMIANA: Przyjmujemy showToast w parametrach ---
-function TasksPage({ showToast }) {
-  const { t, i18n } = useTranslation();
-  const [tasks, setTasks] = useState([]);
-
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [dueDate, setDueDate] = useState(getCurrentDateTimeLocal());
-  const [category, setCategory] = useState('Inne');
-  const [priority, setPriority] = useState('MEDIUM');
-
-  const [filterCategory, setFilterCategory] = useState('Wszystkie');
-  const [filterPriority, setFilterPriority] = useState('Wszystkie');
-
-  useEffect(() => {
-    fetchWithAuth('http://localhost:8080/api/tasks')
-      .then(res => res.json())
-      .then(data => setTasks(data))
-      .catch(err => console.error(err));
-  }, []);
-
-  const handleAddTask = (e) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    const newTask = { title, description, status: "TODO", dueDate: dueDate ? dueDate : null, category, priority };
-
-    fetchWithAuth('http://localhost:8080/api/tasks', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newTask),
-    })
-      .then(res => res.json())
-      .then(savedTask => {
-        setTasks([...tasks, savedTask]);
-        setTitle(''); setDescription(''); setDueDate(getCurrentDateTimeLocal()); setCategory('Inne'); setPriority('MEDIUM');
-        // --- NOWOŚĆ: Toast po dodaniu ---
-        showToast(t('toasts.added'), 'success');
-      });
-  };
-
-  const handleToggleStatus = (task) => {
-    const newStatus = task.status === "TODO" ? "DONE" : "TODO";
-    fetchWithAuth(`http://localhost:8080/api/tasks/${task.id}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...task, status: newStatus }),
-    })
-      .then(res => res.json())
-      .then(updatedTask => {
-        setTasks(tasks.map(t => t.id === task.id ? updatedTask : t));
-        // --- NOWOŚĆ: Toast w zależności od nowego statusu ---
-        if (newStatus === 'DONE') {
-          showToast(t('toasts.statusDone'), 'success');
-        } else {
-          showToast(t('toasts.statusTodo'), 'info');
-        }
-      });
-  };
-
-  const handleDeleteTask = (id) => {
-    fetchWithAuth(`http://localhost:8080/api/tasks/${id}`, { method: 'DELETE' })
-      .then(() => {
-        setTasks(tasks.filter(task => task.id !== id));
-        // --- NOWOŚĆ: Toast po usunięciu ---
-        showToast(t('toasts.deleted'), 'info');
-      });
-  };
-
-  const formatDateTime = (dateString) => {
-    if (!dateString) return null;
-    const locale = i18n.language === 'pl' ? 'pl-PL' : 'en-US';
-    return new Date(dateString).toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  };
-
-  const processedTasks = [...tasks]
-    .filter(task => (filterCategory === 'Wszystkie' || task.category === filterCategory) && (filterPriority === 'Wszystkie' || task.priority === filterPriority))
-    .sort((a, b) => {
-      if (!a.dueDate) return 1; if (!b.dueDate) return -1;
-      return new Date(a.dueDate) - new Date(b.dueDate);
-    });
-
-  const priorityIcons = { HIGH: t('tasks.prioHigh'), MEDIUM: t('tasks.prioMedium'), LOW: t('tasks.prioLow') };
-  const categoryNames = { "Praca": t('tasks.catWork'), "Uczelnia": t('tasks.catSchool'), "Dom": t('tasks.catHome'), "Inne": t('tasks.catOther') };
+export default function TasksPage() {
+  const tasks = useList('tasks');
+  const [view, setView] = useState(() => localStorage.getItem('tasksView') ?? 'list');
+  const [category, setCategory] = useState('');
+  const [priority, setPriority] = useState('');
+  const [editing, setEditing] = useState(null);
+  const shown = tasks.filter((x) => (!category || x.category === category) && (!priority || x.priority === priority));
+  const View = view === 'board' ? Board : List;
 
   return (
-    <div className="glass-panel">
-      <h1>{t('tasks.title')}</h1>
-
-      <form className="add-task-form" onSubmit={handleAddTask} style={{ flexWrap: 'wrap' }}>
-        <input type="text" placeholder={t('tasks.inputTitle')} value={title} onChange={(e) => setTitle(e.target.value)} className="glass-input" style={{ minWidth: '200px' }}/>
-        <input type="text" placeholder={t('tasks.inputDesc')} value={description} onChange={(e) => setDescription(e.target.value)} className="glass-input" style={{ minWidth: '150px' }}/>
-        <input type="datetime-local" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="glass-input date-input" />
-        <select className="glass-input" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="Praca">{t('tasks.catWork')}</option>
-          <option value="Uczelnia">{t('tasks.catSchool')}</option>
-          <option value="Dom">{t('tasks.catHome')}</option>
-          <option value="Inne">{t('tasks.catOther')}</option>
+    <div className="page fit">
+      <PageHead title="Tasks">
+        <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">All categories</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
-        <select className="glass-input" value={priority} onChange={(e) => setPriority(e.target.value)}>
-          <option value="HIGH">{t('tasks.prioHigh')}</option>
-          <option value="MEDIUM">{t('tasks.prioMedium')}</option>
-          <option value="LOW">{t('tasks.prioLow')}</option>
+        <select aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
+          <option value="">Any priority</option>{PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
-        <button type="submit" className="glass-button">{t('tasks.addBtn')}</button>
-      </form>
-
-      <div className="filters-bar">
-        <span className="filters-label">{t('tasks.filterLabel')}</span>
-        <select className="glass-select-small" value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
-          <option value="Wszystkie">{t('tasks.filterCatAll')}</option>
-          <option value="Praca">{t('tasks.filterCatWork')}</option>
-          <option value="Uczelnia">{t('tasks.filterCatSchool')}</option>
-          <option value="Dom">{t('tasks.filterCatHome')}</option>
-          <option value="Inne">{t('tasks.filterCatOther')}</option>
-        </select>
-        <select className="glass-select-small" value={filterPriority} onChange={(e) => setFilterPriority(e.target.value)}>
-          <option value="Wszystkie">{t('tasks.filterPrioAll')}</option>
-          <option value="HIGH">{t('tasks.filterPrioHigh')}</option>
-          <option value="MEDIUM">{t('tasks.filterPrioMedium')}</option>
-          <option value="LOW">{t('tasks.filterPrioLow')}</option>
-        </select>
-      </div>
-
-      <div className="task-list">
-        {processedTasks.length === 0 ? (
-          <p>{t('tasks.emptyList')}</p>
-        ) : (
-          processedTasks.map(task => (
-            <div key={task.id} className={`task-item ${task.priority === 'HIGH' ? 'high-priority-border' : ''}`}>
-              <div className="task-info">
-                <div className="task-badges">
-                  {task.category && <span className="badge category-badge">{categoryNames[task.category] || task.category}</span>}
-                  {task.priority && <span className={`badge priority-${task.priority.toLowerCase()}`}>{priorityIcons[task.priority] || task.priority}</span>}
-                </div>
-                <h3>{task.title}</h3>
-                <p>{task.description}</p>
-                {task.dueDate && <span className="task-date">🗓️ {formatDateTime(task.dueDate)}</span>}
-              </div>
-              <div className="task-actions">
-                {/* Kliknięcie w status zmienia stan i odpala toast */}
-                <span className={`status ${task.status.toLowerCase()}`} onClick={() => handleToggleStatus(task)} title="Kliknij, aby zmienić status">{task.status}</span>
-                <button className="delete-btn" onClick={() => handleDeleteTask(task.id)}>✕</button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+        <Segmented label="View" value={view} onChange={(v) => { setView(v); localStorage.setItem('tasksView', v); }} options={[{ id: 'list', label: 'List' }, { id: 'board', label: 'Board' }]} />
+        <Button primary onClick={() => setEditing({})}><Plus />Task</Button>
+      </PageHead>
+      {shown.length ? <View tasks={shown} onEdit={setEditing} /> : (
+        <Panel className="grow"><Empty>{tasks.length ? 'No task matches the filters.' : 'No tasks yet. Add the first one with the button above.'}</Empty></Panel>
+      )}
+      {editing && (
+        <Modal title={editing.id ? 'Task' : 'New task'} onClose={() => setEditing(null)}>
+          <TaskForm task={editing.id ? editing : undefined} onDone={() => setEditing(null)} />
+        </Modal>
+      )}
     </div>
   );
 }
 
-export default TasksPage;
+function List({ tasks, onEdit }) {
+  const [all, setAll] = useState(false);
+  const open = tasks.filter((x) => x.status !== 'DONE').sort(byUrgency);
+  const done = tasks.filter((x) => x.status === 'DONE').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
+  const before = (x) => dayOfTask(x) !== null && dayOfTask(x) < today();
+  const groups = [
+    { title: 'Overdue', icon: CircleAlert, tone: 'red', list: open.filter(before) },
+    { title: 'Today', icon: Sun, tone: 'blue', list: open.filter((x) => dayOfTask(x) === today()) },
+    { title: 'Upcoming', icon: CalendarClock, tone: 'indigo', list: open.filter((x) => dayOfTask(x) > today()) },
+    { title: 'No date', icon: Inbox, tone: 'gray', list: open.filter((x) => !dayOfTask(x)) },
+    { title: 'Done', icon: CircleCheck, tone: 'green', list: all ? done : done.slice(0, 5), more: !all && done.length > 5 },
+  ];
+  return <div className="lists grow">{groups.filter((g) => g.list.length).map((g) => (
+    <Panel key={g.title} title={g.title} icon={g.icon} tone={g.tone} action={<span className="count">{g.more ? done.length : g.list.length}</span>}>
+      <ul className="rows">{g.list.map((x) => <TaskRow key={x.id} task={x} onEdit={onEdit} />)}</ul>
+      {g.more && <Button quiet onClick={() => setAll(true)}>Show all done</Button>}
+    </Panel>
+  ))}</div>;
+}
+
+const STATUS_ICONS = { TODO: CircleDashed, IN_PROGRESS: LoaderCircle, DONE: CircleCheck };
+
+function Board({ tasks, onEdit }) {
+  const setStatus = useSetStatus();
+  const [over, setOver] = useState(null);
+  const drop = (e, status) => {
+    e.preventDefault();
+    setOver(null);
+    const task = tasks.find((x) => String(x.id) === e.dataTransfer.getData('text/plain'));
+    if (task && task.status !== status) setStatus(task, status);
+  };
+  return (
+    <div className="board grow">
+      {STATUSES.map(({ id, label, tone }) => {
+        const list = tasks.filter((x) => x.status === id).sort(byUrgency);
+        return (
+          <section key={id} data-tone={tone} className={over === id ? 'panel over' : 'panel'} onDrop={(e) => drop(e, id)}
+            onDragOver={(e) => { e.preventDefault(); setOver(id); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(null); }}>
+            <div className="panel-head"><Tile icon={STATUS_ICONS[id]} /><h2>{label}</h2><span className="count">{list.length}</span></div>
+            <div className="panel-body">
+            {list.slice(0, 50).map((x) => (
+              <article key={x.id} className="tile-card" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(x.id))}>
+                <button type="button" className="tile-title" onClick={() => onEdit(x)}>{x.title}</button>
+                <div className="task-meta">
+                  {x.dueDate && <span className={isLate(x) ? 'late' : undefined}>{formatDay(x.dueDate)} {timeOf(x.dueDate)}</span>}
+                  <span className="tag" data-tone={CATEGORIES.find((c) => c.id === x.category)?.tone ?? 'gray'}>{x.category ?? 'Other'}</span>
+                </div>
+                <select aria-label={`Status: ${x.title}`} value={x.status} onChange={(e) => setStatus(x, e.target.value)}>
+                  {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </select>
+              </article>
+            ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
