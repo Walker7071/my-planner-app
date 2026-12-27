@@ -52,6 +52,7 @@ test('everything works without the computer and arrives there later', async ({ p
   await expect(bench.locator('.set input').nth(1)).toHaveValue('6');
   await expect(page.locator('.rest-timer')).toBeVisible();
   await button('Save workout').click();
+  await expect(page.locator('.toast')).toContainText('Workout saved'); // only then is it kept
   await go('/training?view=log');
   await expect(page.locator('.workout').first()).toContainText('82.5×6');
   await page.locator('.workout').first().getByRole('button', { name: 'Edit: Push' }).click();
@@ -70,6 +71,7 @@ test('everything works without the computer and arrives there later', async ({ p
   await page.getByRole('button', { name: 'Edit: Buy groceries' }).click();
   await page.locator('dialog').getByLabel('What needs doing?').fill('Buy groceries (phone)');
   await page.locator('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('main')).toContainText('Buy groceries (phone)');
   await go('/');
   await expect(page.locator('main')).toContainText('Call the dentist');
   await expect(bar(page)).toContainText('7 changes wait');
