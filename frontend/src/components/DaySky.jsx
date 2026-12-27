@@ -1,10 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { agenda, hourOf, spell } from '../lib/agenda';
+import { agenda, hourOf, spell } from '../lib/schedule';
 import { useList, useSettings } from '../lib/api';
 import { addDays, daysBetween, formatDay, today } from '../lib/dates';
 import { MODULES } from '../lib/modules';
 import { dayWord } from '../lib/study';
 import { useNow } from '../lib/useNow';
+import { useWeekPlan } from '../lib/useTraining';
 import { Button, IconButton } from './ui';
 
 const DAY = 24 * 60;
@@ -26,7 +27,7 @@ function skyAt(minute) {
 /** The chosen day under the sky of the current hour: the clock, what comes next and all 24 hours on one line. */
 export default function DaySky({ day, onPick }) {
   const now = useNow();
-  const lists = { courses: useList('courses'), exams: useList('exams'), tasks: useList('tasks'), activities: useList('activities') };
+  const lists = { courses: useList('courses'), exams: useList('exams'), tasks: useList('tasks'), activities: useList('activities'), training: useWeekPlan(day) };
   const entries = agenda(day, { ...lists, settings: useSettings() });
   const away = daysBetween(today(), day);
   const minute = away < 0 ? DAY : away > 0 ? 0 : now.getHours() * 60 + now.getMinutes();
@@ -55,8 +56,8 @@ export default function DaySky({ day, onPick }) {
       </ol>
       <div className="sky-tools">
         {away !== 0 && <Button onClick={() => onPick(today())}>Back to today</Button>}
-        <IconButton icon={ChevronLeft} label="Previous week" onClick={() => onPick(addDays(day, -7))} />
-        <IconButton icon={ChevronRight} label="Next week" onClick={() => onPick(addDays(day, 7))} />
+        <IconButton icon={ChevronLeft} label="Previous day" onClick={() => onPick(addDays(day, -1))} />
+        <IconButton icon={ChevronRight} label="Next day" onClick={() => onPick(addDays(day, 1))} />
       </div>
       <div className="hours" role="img" aria-label={`The day by hour, ${Math.round((minute / DAY) * 100)}% has passed`}>
         <span className="passed" style={{ width: at(minute) }} />

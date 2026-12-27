@@ -62,6 +62,14 @@ public class Course extends BaseEntity {
     @OrderColumn(name = "position")
     private List<@Valid ClassSlot> classes = new ArrayList<>();
 
+    /** Single classes that do not take place; the other weeks stay as they are. */
+    @NotNull
+    @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
+    @CollectionTable(name = "course_cancellations")
+    @OrderColumn(name = "position")
+    private List<@Valid Cancellation> cancelled = new ArrayList<>();
+
     @NotNull
     @ElementCollection(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SUBSELECT)
@@ -96,6 +104,16 @@ public class Course extends BaseEntity {
         public boolean isDateGiven() {
             return !"ONCE".equals(weeks) || date != null;
         }
+    }
+
+    @Embeddable
+    @Getter
+    @Setter
+    public static class Cancellation {
+        @NotNull
+        private LocalDate date;
+        @NotNull
+        private LocalTime startsAt;
     }
 
     @Embeddable

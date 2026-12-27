@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
@@ -40,7 +41,15 @@ public class WorkoutPlan extends BaseEntity {
         private String exercise;
         @Positive
         private int sets;
-        @Positive
-        private int reps;
+        /** As written in a training plan: "8", "6-8", "max" or "20-30 s per side". */
+        @NotBlank
+        private String reps;
+        /** Seconds down, at the bottom, up and at the top: "2010". */
+        private String tempo;
+        /** Repetitions left in reserve at the end of a set. */
+        private String rir;
+        /** Minutes between sets. */
+        @PositiveOrZero
+        private Double restMin;
     }
 }

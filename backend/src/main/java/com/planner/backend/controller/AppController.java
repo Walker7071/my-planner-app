@@ -3,33 +3,23 @@ package com.planner.backend.controller;
 import com.planner.backend.config.RunningPlanner;
 import com.planner.backend.model.Setting;
 import com.planner.backend.repository.SettingRepository;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Goals, backup and the lifecycle of the program itself. */
+/** Goals and the lifecycle of the program itself. */
 @RestController
 public class AppController {
 
     private final SettingRepository settings;
-    private final JdbcTemplate jdbc;
 
-    public AppController(SettingRepository settings, JdbcTemplate jdbc) {
+    public AppController(SettingRepository settings) {
         this.settings = settings;
-        this.jdbc = jdbc;
     }
 
     @GetMapping("/api/ping")
@@ -58,23 +48,6 @@ public class AppController {
                 .map(e -> new Setting(e.getKey(), e.getValue()))
                 .toList());
         return settings();
-    }
-
-    /** A zip with the database file. The Strava keys live in another file and are not part of it. */
-    @GetMapping("/api/backup")
-    public ResponseEntity<byte[]> backup() throws IOException {
-        Path dir = Files.createTempDirectory("my-planner-backup");
-        Path zip = dir.resolve("planner.zip");
-        try {
-            jdbc.update("BACKUP TO ?", zip.toString());
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType("application/zip"))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"my-planner-" + LocalDate.now() + ".zip\"")
-                    .body(Files.readAllBytes(zip));
-        } finally {
-            Files.deleteIfExists(zip);
-            Files.delete(dir);
-        }
     }
 
     @PostMapping("/api/shutdown")

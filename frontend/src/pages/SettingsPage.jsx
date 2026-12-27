@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { CircleAlert, CircleCheck, Contrast, Database, Download, Power, RefreshCw, Target, Zap } from 'lucide-react';
+import { CircleAlert, CircleCheck, Contrast, Database, Download, Power, Save, RefreshCw, Target, Zap } from 'lucide-react';
 import { Button, Field, FormActions, NumberField, PageHead, Panel } from '../components/ui';
 import { api, errorText, useAction, useSettings } from '../lib/api';
+import { formatPast, today } from '../lib/dates';
 import { num } from '../lib/format';
 import { setTheme, useTheme } from '../lib/theme';
 import { toast } from '../lib/toast';
@@ -13,7 +14,7 @@ export default function SettingsPage() {
   return (
     <div className="page">
       <PageHead title="Settings" />
-      <div className="thirds settings"><Goals /><Strava /><div className="stack"><Appearance /><Program /></div></div>
+      <div className="thirds settings"><div className="stack"><Goals /><Program /></div><Strava /><div className="stack"><Appearance /><Backups /></div></div>
     </div>
   );
 }
@@ -122,6 +123,42 @@ function Appearance() {
   );
 }
 
+const FAILED = { backup: 'The last backup did not work. Is the disk full?', folder: 'The second folder cannot be reached, so only the first copy was made.' };
+
+function Backups() {
+  const client = useQueryClient();
+  const { data: status } = useQuery({ queryKey: ['backups'], queryFn: () => api('backups') });
+  if (!status) return <Panel title="Backups" icon={Save} tone="green" />;
+  return <BackupPanel key={status.secondFolder ?? ''} status={status} onStatus={(next) => client.setQueryData(['backups'], next)} />;
+}
+
+function BackupPanel({ status, onStatus }) {
+  const { newest, count, error, folder } = status;
+  const now = useAction(() => api('backups', { method: 'POST' }));
+  const choose = useAction((path) => api('backups', { method: 'PUT', body: { folder: path } }));
+  const [second, setSecond] = useState(status.secondFolder ?? '');
+  const done = (message) => ({ onSuccess: (next) => { onStatus(next); toast(next.error ? FAILED[next.error] : message, { error: Boolean(next.error) }); } });
+  const submit = (e) => {
+    e.preventDefault();
+    choose.mutate(second.trim(), done(second.trim() ? 'Backups go to this folder as well' : 'Only one copy from now on'));
+  };
+  return (
+    <Panel title="Backups" icon={Save} tone="green">
+      <p className="sync-state">{error ? <CircleAlert aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
+        {error ? FAILED[error] : newest ? `Newest: ${newest === today() ? 'today' : formatPast(newest)}, ${count} in all` : 'The first one is made a few seconds after the start.'}</p>
+      <p className="muted small">One copy a day is made by itself while the program runs. The last two weeks stay, and one copy a month for a year. They are in {folder}.</p>
+      <form className="backup-folder" onSubmit={submit}>
+        <Field label="Second folder, for example on another disk" placeholder="D:\Backups" maxLength={255} autoComplete="off" value={second} onChange={(e) => setSecond(e.target.value)} />
+        <Button type="submit" disabled={choose.isPending || second.trim() === (status.secondFolder ?? '')}>Save</Button>
+      </form>
+      <div className="button-row">
+        <Button disabled={now.isPending} onClick={() => now.mutate(undefined, done('Backup made'))}><Save />Back up now</Button>
+        <a className="btn" href="/api/backup" download><Download aria-hidden="true" />Download</a>
+      </div>
+    </Panel>
+  );
+}
+
 function Program() {
   const [off, setOff] = useState(false);
   const shutdown = useAction(() => api('shutdown', { method: 'POST' }));
@@ -129,10 +166,9 @@ function Program() {
     return <div className="boot over"><h1>The program is off</h1><p>You can close this window.</p></div>;
   }
   return (
-    <Panel title="Data and program" icon={Database} tone="mint">
+    <Panel title="Program" icon={Database} tone="mint">
       <p className="muted">Everything is stored only on this computer, in the .my-planner folder of your user directory.</p>
       <div className="button-row">
-        <a className="btn" href="/api/backup" download><Download aria-hidden="true" />Download a backup</a>
         <Button onClick={() => shutdown.mutate(undefined, { onSuccess: () => { setOff(true); window.close(); } })}><Power />Turn the program off</Button>
       </div>
     </Panel>

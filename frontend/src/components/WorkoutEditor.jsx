@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Equal, Hourglass, Plus, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { useList, useSave } from '../lib/api';
 import { EXERCISES } from '../lib/catalog';
-import { groupSets, volume } from '../lib/fitness';
+import { today } from '../lib/dates';
+import { setText, volume } from '../lib/fitness';
 import { fmt, num } from '../lib/format';
+import { lastSets, nextWeight } from '../lib/progress';
+import { startRest, stopRest } from '../lib/rest';
 import { toast } from '../lib/toast';
 import { clearDraft, saveDraft, toText } from '../lib/workoutDraft';
 import { Button, Field, IconButton, NumberField, Panel } from './ui';
+
+const REST_MIN = 2; // where the plan does not say
 
 /** A session in progress is kept in the browser until saved, so closing the window does not lose it. */
 export default function WorkoutEditor({ initial, onDone }) {
@@ -19,16 +24,27 @@ export default function WorkoutEditor({ initial, onDone }) {
   useEffect(() => { saveDraft(draft); }, [draft]);
 
   const names = useMemo(() => [...new Set([...workouts.flatMap((w) => w.sets.map((s) => s.exercise)), ...EXERCISES.map((e) => e.label)])], [workouts]);
-  const previous = useMemo(() => {
-    const map = new Map();
-    for (const w of [...workouts].filter((x) => x.id !== draft.id).sort((a, b) => a.date.localeCompare(b.date))) {
-      for (const g of groupSets(w.sets)) map.set(g.exercise, g.sets);
-    }
-    return map;
-  }, [workouts, draft.id]);
+  const previous = useMemo(() => lastSets(workouts, draft.date, draft.id), [workouts, draft.date, draft.id]);
+  const live = !draft.id && draft.startedAt && draft.date === today();
+  const [resting, setResting] = useState(() => localStorage.getItem('restTimer') !== 'off');
+  const switchRest = () => {
+    localStorage.setItem('restTimer', resting ? 'off' : 'on');
+    if (resting) stopRest();
+    setResting(!resting);
+  };
 
   const setExercise = (index, update) => change({ exercises: draft.exercises.map((e, i) => (i === index ? { ...e, ...update(e) } : e)) });
-  const setValue = (index, setIndex, changes) => setExercise(index, (e) => ({ sets: e.sets.map((s, i) => (i === setIndex ? { ...s, ...changes } : s)) }));
+  // The sets still to be done take over a changed weight.
+  const setWeight = (index, setIndex, weight) => setExercise(index, (e) => ({
+    sets: e.sets.map((s, i) => (i === setIndex || (i > setIndex && !s.reps && s.weight === e.sets[setIndex].weight) ? { ...s, weight } : s)),
+  }));
+  const setReps = (index, setIndex, reps) => {
+    const { sets: mine, plan } = draft.exercises[index];
+    // A set that got its reps is over: time to rest, unless it was the last one.
+    const more = draft.exercises.some((e, i) => e.sets.some((s, j) => !s.reps && !(i === index && j === setIndex)));
+    if (live && resting && more && !mine[setIndex].reps && num(reps) > 0) startRest((plan?.restMin || REST_MIN) * 60);
+    setExercise(index, (e) => ({ sets: e.sets.map((s, i) => (i === setIndex ? { ...s, reps } : s)) }));
+  };
   const addExercise = (e) => {
     e.preventDefault();
     const exercise = adding.trim();
@@ -46,7 +62,7 @@ export default function WorkoutEditor({ initial, onDone }) {
     const durationMin = num(draft.durationMin) ?? (elapsed >= 5 && elapsed <= 300 ? elapsed : null);
     return save.mutate(
       { id: draft.id, date: draft.date, name: draft.name.trim() || 'Training', durationMin, notes: draft.notes || null, sets },
-      { onSuccess: () => { clearDraft(); toast('Workout saved'); onDone(); } },
+      { onSuccess: () => { clearDraft(); stopRest(); toast('Workout saved'); onDone(); } },
     );
   };
 
@@ -62,12 +78,14 @@ export default function WorkoutEditor({ initial, onDone }) {
         {draft.exercises.map((e, i) => (
           <section key={i} className="exercise">
             <div className="panel-head"><h3>{e.exercise}</h3><IconButton icon={X} label={`Delete: ${e.exercise}`} onClick={() => change({ exercises: draft.exercises.filter((_, x) => x !== i) })} /></div>
-            <p className="muted">{previous.has(e.exercise) ? `Last time: ${previous.get(e.exercise).map((s) => (s.weight ? `${fmt(s.weight, 2)}×${s.reps}` : s.reps)).join(', ')}` : 'First time'}</p>
+            {e.goal && <p className="exercise-goal">{e.goal}</p>}
+            <p className="muted">{previous.has(e.exercise) ? `Last time: ${previous.get(e.exercise).map(setText).join(', ')}` : 'First time'}</p>
+            {e.plan && <Advice next={nextWeight(previous.get(e.exercise), e.plan)} />}
             {e.sets.map((s, j) => (
               <div key={j} className="set">
                 <span>{j + 1}</span>
-                <label><input inputMode="decimal" aria-label={`Weight, set ${j + 1}`} value={s.weight} onChange={(ev) => setValue(i, j, { weight: ev.target.value })} /> kg</label>
-                <label><input inputMode="numeric" aria-label={`Reps, set ${j + 1}`} placeholder={s.target} value={s.reps} onChange={(ev) => setValue(i, j, { reps: ev.target.value })} /> reps</label>
+                <label><input inputMode="decimal" aria-label={`Weight, set ${j + 1}`} value={s.weight} onChange={(ev) => setWeight(i, j, ev.target.value)} /> kg</label>
+                <label><input inputMode="numeric" aria-label={`Reps, set ${j + 1}`} placeholder={s.target} value={s.reps} onChange={(ev) => setReps(i, j, ev.target.value)} /> reps</label>
                 <IconButton icon={X} label={`Delete set ${j + 1}`} onClick={() => setExercise(i, (x) => ({ sets: x.sets.filter((_, k) => k !== j) }))} />
               </div>
             ))}
@@ -82,8 +100,18 @@ export default function WorkoutEditor({ initial, onDone }) {
       </div>
       <div className="editor-foot">
         <span className="muted">Sets: <b>{sets.length}</b> · Volume: <b>{fmt(volume(sets))} kg</b></span>
-        <Button quiet onClick={() => { if (!sets.length || window.confirm('Discard this workout?')) { clearDraft(); onDone(); } }}>{draft.id ? 'Cancel' : 'Discard'}</Button>
+        <span className="button-row">
+          {live && <Button aria-pressed={resting} onClick={switchRest}><Hourglass />Rest timer: {resting ? 'on' : 'off'}</Button>}
+          <Button quiet onClick={() => { if (!sets.length || window.confirm('Discard this workout?')) { clearDraft(); stopRest(); onDone(); } }}>{draft.id ? 'Cancel' : 'Discard'}</Button>
+        </span>
       </div>
     </Panel>
   );
+}
+
+/** The weight for today and why. It is already filled in; the user has the last word. */
+function Advice({ next }) {
+  if (!next) return null;
+  const Icon = next.change > 0 ? TrendingUp : next.change < 0 ? TrendingDown : Equal;
+  return <p className="advice" data-tone={next.change > 0 ? 'green' : next.change < 0 ? 'yellow' : undefined}><Icon aria-hidden="true" /><span>{next.weight > 0 && <b>Today {fmt(next.weight, 2)} kg. </b>}{next.why}</span></p>;
 }

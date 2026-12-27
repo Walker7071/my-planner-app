@@ -1,36 +1,45 @@
-import { useMemo, useState } from 'react';
-import { Flame, Timer } from 'lucide-react';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Flame, Timer } from 'lucide-react';
 import { Chart } from '../components/charts';
-import { PageHead, Panel, Segmented, Stat, Stats } from '../components/ui';
+import { Button, IconButton, PageHead, Panel, Segmented, Stat, Stats } from '../components/ui';
+import WeekReview from '../components/WeekReview';
 import { useList, useSettings, useWeights } from '../lib/api';
 import { addDays, formatDay, lastWeeks, today, weekStart } from '../lib/dates';
 import { volume, weightTrend } from '../lib/fitness';
 import { fmt, hours, signed, sum } from '../lib/format';
 import { MODULES } from '../lib/modules';
+import { trainingMinutes } from '../lib/review';
 
-/** Minutes of training per day; a gym session logged both here and in Strava counts once, as the longer of the two. */
-function useTraining() {
-  const workouts = useList('workouts');
-  const activities = useList('activities');
-  return useMemo(() => {
-    const days = new Map();
-    const at = (d) => { if (!days.has(d)) days.set(d, { run: 0, gym: 0, recordedGym: 0, other: 0 }); return days.get(d); };
-    // Without a duration, a set takes about three minutes including rest.
-    workouts.forEach((w) => { at(w.date).gym += w.durationMin ?? w.sets.length * 3; });
-    activities.forEach((a) => {
-      const key = a.type === 'RUN' ? 'run' : a.type === 'STRENGTH' ? 'recordedGym' : 'other';
-      at(a.startTime.slice(0, 10))[key] += a.durationS / 60;
-    });
-    days.forEach((d) => { d.gym = Math.max(d.gym, d.recordedGym); d.total = d.run + d.gym + d.other; });
-    return days;
-  }, [workouts, activities]);
+const VIEWS = [{ id: 'trends', label: 'Trends' }, { id: 'week', label: 'Week in review' }];
+
+/** Long periods in charts, or one week looked back on. */
+export default function StatsPage() {
+  const [params, setParams] = useSearchParams();
+  const week = params.get('view') === 'week';
+  const day = /^\d{4}-\d\d-\d\d$/.test(params.get('day')) ? params.get('day') : today();
+  const show = (next) => setParams(next === null ? {} : { view: 'week', ...(weekStart(next) !== weekStart(today()) && { day: weekStart(next) }) }, { replace: true });
+  const tabs = <Segmented label="View" value={week ? 'week' : 'trends'} onChange={(id) => show(id === 'week' ? today() : null)} options={VIEWS} />;
+  if (!week) return <Trends tabs={tabs} />;
+  const monday = weekStart(day);
+  return (
+    <div className="page fit">
+      <PageHead title={`${formatDay(monday)} – ${formatDay(addDays(monday, 6), { day: 'numeric', month: 'short', year: 'numeric' })}`}>
+        {tabs}
+        <Button onClick={() => show(today())} disabled={monday === weekStart(today())}>This week</Button>
+        <IconButton icon={ChevronLeft} label="Previous week" onClick={() => show(addDays(monday, -7))} />
+        <IconButton icon={ChevronRight} label="Next week" disabled={monday >= weekStart(today())} onClick={() => show(addDays(monday, 7))} />
+      </PageHead>
+      <WeekReview monday={monday} />
+    </div>
+  );
 }
 
-export default function StatsPage() {
+function Trends({ tabs }) {
   const [weeks, setWeeks] = useState(12);
-  const training = useTraining();
   const goals = useSettings();
   const [tasks, workouts, activities, focus, habits] = [useList('tasks'), useList('workouts'), useList('activities'), useList('focus'), useList('habits')];
+  const training = trainingMinutes(workouts, activities);
   const trend = weightTrend(useWeights());
 
   const mondays = lastWeeks(weeks);
@@ -49,6 +58,7 @@ export default function StatsPage() {
   return (
     <div className="page">
       <PageHead title="Statistics">
+        {tabs}
         <Segmented label="Period" value={weeks} onChange={setWeeks} options={[{ id: 4, label: '4 weeks' }, { id: 12, label: '12 weeks' }, { id: 26, label: 'Half a year' }, { id: 52, label: 'Year' }]} />
       </PageHead>
       <Stats className="seven">

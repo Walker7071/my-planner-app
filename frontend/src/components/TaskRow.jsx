@@ -2,10 +2,12 @@ import { Check, Flag, Repeat } from 'lucide-react';
 import { useRemove } from '../lib/api';
 import { CATEGORIES } from '../lib/catalog';
 import { formatDay, timeOf, today } from '../lib/dates';
+import { repeats } from '../lib/repeat';
 import { dayOfTask, isLate, useSetStatus } from '../lib/tasks';
 import { RowActions } from './ui';
 
-export default function TaskRow({ task, onEdit, showDay = true }) {
+/** `onDelete` takes the place of deleting the task for good, with `deleteLabel` to say what it does. */
+export default function TaskRow({ task, onEdit, onDelete, deleteLabel, showDay = true }) {
   const setStatus = useSetStatus();
   const remove = useRemove('tasks');
   const done = task.status === 'DONE';
@@ -23,11 +25,11 @@ export default function TaskRow({ task, onEdit, showDay = true }) {
           {when && <span className={isLate(task) ? 'late' : undefined}>{when}{isLate(task) && ` · overdue`}</span>}
           {task.status === 'IN_PROGRESS' && <span className="tag" data-tone="yellow">In progress</span>}
           {task.category && task.category !== 'Other' && <span className="tag" data-tone={CATEGORIES.find((c) => c.id === task.category)?.tone}>{task.category}</span>}
-          {task.repeat && task.repeat !== 'NONE' && <Repeat aria-label="Repeats" />}
+          {repeats(task) && <Repeat aria-label="Repeats" />}
         </span>
         {task.description && <span className="task-note">{task.description}</span>}
       </div>
-      <RowActions name={task.title} onEdit={() => onEdit(task)} onDelete={() => remove.mutate({ item: task })} />
+      <RowActions name={task.title} onEdit={() => onEdit(task)} onDelete={onDelete ?? (() => remove.mutate({ item: task }))} deleteLabel={deleteLabel} />
     </li>
   );
 }

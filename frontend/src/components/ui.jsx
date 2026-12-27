@@ -14,11 +14,11 @@ export function IconButton({ label, icon: Icon, className = '', ...props }) {
   );
 }
 
-export function RowActions({ onEdit, onDelete, name }) {
+export function RowActions({ onEdit, onDelete, name, deleteLabel = 'Delete' }) {
   return (
     <span className="row-actions">
       {onEdit && <IconButton icon={Pencil} label={`Edit: ${name}`} onClick={onEdit} />}
-      <IconButton icon={Trash2} label={`Delete: ${name}`} onClick={onDelete} />
+      <IconButton icon={Trash2} label={`${deleteLabel}: ${name}`} onClick={onDelete} />
     </span>
   );
 }
@@ -126,9 +126,10 @@ export function Modal({ title, onClose, children, wide }) {
   );
 }
 
-export function FormActions({ onCancel, busy, label }) {
+export function FormActions({ onCancel, onDelete, deleteLabel = 'Delete', busy, label }) {
   return (
     <div className="form-actions">
+      {onDelete && <Button quiet className="apart" onClick={onDelete}><Trash2 />{deleteLabel}</Button>}
       {onCancel && <Button quiet onClick={onCancel}>Cancel</Button>}
       <Button primary type="submit" disabled={busy}>{label ?? 'Save'}</Button>
     </div>

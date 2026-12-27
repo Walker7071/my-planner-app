@@ -6,6 +6,7 @@ import { toast } from '../lib/toast';
 import { useFields } from '../lib/useFields';
 import { Field, FormActions, NumberField, Select } from './ui';
 
+// `removal` of a form: { onDelete, deleteLabel } where the thing can be deleted from the form as well.
 const submit = (action) => (e) => { e.preventDefault(); action(); };
 
 /** Saves and closes; the button stays disabled while the request is on its way. */
@@ -14,31 +15,35 @@ function useSubmit(name, onDone) {
   return { busy: save.isPending, send: (item) => save.mutate(item, { onSuccess: () => { toast('Saved'); onDone(); } }) };
 }
 
-export function TaskForm({ task, date, category = 'Other', onDone }) {
+export function TaskForm({ task, date, time = '', category = 'Other', onDone, removal }) {
   const { busy, send } = useSubmit('tasks', onDone);
   const { values: v, field } = useFields({
     title: '', description: '', category, priority: 'MEDIUM', repeat: 'NONE', ...task,
-    date: task ? task.dueDate?.slice(0, 10) : date ?? today(), time: timeOf(task?.dueDate),
+    date: task ? task.dueDate?.slice(0, 10) : date ?? today(), time: task ? timeOf(task.dueDate) : time,
   });
+  const dueDate = v.date ? `${v.date}T${v.time || '00:00'}:00` : null;
   const save = () => send({
     id: task?.id, status: task?.status ?? 'TODO', title: v.title.trim(), description: v.description || null, category: v.category,
-    priority: v.priority, repeat: v.repeat, dueDate: v.date ? `${v.date}T${v.time || '00:00'}:00` : null,
+    priority: v.priority, repeat: v.repeat, dueDate, durationMin: num(v.durationMin) || null,
+    // A date typed here is meant for good: the next occurrences follow it.
+    repeatFrom: task?.dueDate === dueDate ? task.repeatFrom : null,
   });
   return (
     <form className="form" onSubmit={submit(save)}>
       <Field wide label="What needs doing?" required maxLength={255} data-first {...field('title')} />
       <Field label="Day" type="date" {...field('date')} />
       <Field label="Time" type="time" {...field('time')} />
+      <NumberField label="Length (min)" placeholder="60" pattern="[1-9][0-9]{0,3}" {...field('durationMin')} />
       <Select label="Category" options={CATEGORIES} {...field('category')} />
       <Select label="Priority" options={PRIORITIES} {...field('priority')} />
-      <Select wide label="Repeat" options={REPEATS} {...field('repeat')} />
+      <Select label="Repeat" options={REPEATS} {...field('repeat')} />
       <Field wide as="textarea" label="Note" rows={3} maxLength={4000} {...field('description')} />
-      <FormActions onCancel={onDone} busy={busy} />
+      <FormActions onCancel={onDone} busy={busy} {...removal} />
     </form>
   );
 }
 
-export function ActivityForm({ activity, date, onDone }) {
+export function ActivityForm({ activity, date, onDone, removal }) {
   const { busy, send } = useSubmit('activities', onDone);
   const { values: v, field } = useFields({
     type: 'RUN', name: '', notes: '', avgHr: '', calories: '', elevationM: '', ...activity,
@@ -66,7 +71,7 @@ export function ActivityForm({ activity, date, onDone }) {
       <NumberField label="Average heart rate" {...field('avgHr')} pattern="[0-9]*" />
       <NumberField label="Elevation gain (m)" {...field('elevationM')} pattern="[0-9]*" />
       <Field wide as="textarea" label="Note" rows={2} maxLength={4000} {...field('notes')} />
-      <FormActions onCancel={onDone} busy={busy} />
+      <FormActions onCancel={onDone} busy={busy} {...removal} />
     </form>
   );
 }

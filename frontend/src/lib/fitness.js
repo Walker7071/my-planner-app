@@ -1,4 +1,5 @@
 import { addDays, daysBetween, weekStart } from './dates.js';
+import { fmt } from './format.js';
 
 /** Estimated one-rep max (Epley). */
 export const oneRepMax = (weight, reps) => (reps < 1 ? 0 : reps === 1 ? weight : weight * (1 + reps / 30));
@@ -130,3 +131,6 @@ export const weightByWeek = (metrics) => {
   const rows = [...weeks].sort(([a], [b]) => a.localeCompare(b)).map(([monday, w]) => ({ monday, count: w.length, mean: w.reduce((t, x) => t + x, 0) / w.length }));
   return rows.map((r, i) => ({ ...r, change: i ? r.mean - rows[i - 1].mean : null })).reverse();
 };
+
+/** "62.5×9", or only the reps without a weight. */
+export const setText = (s) => (s.weight ? `${fmt(s.weight, 2)}×${s.reps}` : String(s.reps));

@@ -10,7 +10,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.planner.backend.model.Activity;
+import com.planner.backend.repository.ActivityRepository;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,6 +30,8 @@ class PlannerApiTests {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    ActivityRepository activities;
 
     private ResultActions postJson(String url, String json) throws Exception {
         return mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(json));
@@ -56,6 +61,27 @@ class PlannerApiTests {
         putJson("/api/tasks/1", task.formatted("TODO", "NONE", today)).andExpect(jsonPath("$.completedAt").isEmpty());
         putJson("/api/tasks/1", task.formatted("DONE", "NONE", today));
         mvc.perform(get("/api/tasks")).andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    void movingOneOccurrenceDoesNotMoveTheRest() throws Exception {
+        LocalDate today = LocalDate.now();
+        postJson("/api/tasks", """
+                {"title":"Weekly review","status":"DONE","repeat":"WEEKLY","durationMin":90,"dueDate":"%sT18:00:00","repeatFrom":"%sT10:00:00"}""".formatted(today, today.minusDays(1)))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/tasks"))
+                .andExpect(jsonPath("$[?(@.status == 'TODO')].dueDate").value(today.minusDays(1).plusWeeks(1) + "T10:00:00"))
+                .andExpect(jsonPath("$[?(@.status == 'TODO')].durationMin").value(90));
+
+        String session = """
+                {"weekday":3,"type":"RUN","title":"Intervals","part":"EVENING","startsOn":"2026-12-28","moves":[%s]}""";
+        postJson("/api/training-sessions", session.formatted("{\"date\":\"2026-12-30\",\"toDate\":\"2026-12-31\",\"startsAt\":\"18:30\"}")).andExpect(status().isCreated());
+        mvc.perform(get("/api/training-sessions"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].moves[0].toDate").value("2026-12-31"))
+                .andExpect(jsonPath("$[0].moves[0].startsAt").value("18:30:00"));
+        putJson("/api/training-sessions/1", session.formatted("")).andExpect(jsonPath("$.moves", hasSize(0)));
+        postJson("/api/training-sessions", session.formatted("{\"date\":\"2026-12-30\"}")).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -115,11 +141,91 @@ class PlannerApiTests {
     @Test
     void classesCanHappenOnSingleDates() throws Exception {
         String course = """
-                {"name":"Data Mining","classes":[{"weekday":2,"date":%s,"startsAt":"09:45","endsAt":"11:15","kind":"PROJECT","room":"C2 429","weeks":"ONCE"}],"grades":[]}""";
+                {"name":"Databases","classes":[{"weekday":2,"date":%s,"startsAt":"09:00","endsAt":"10:30","kind":"PROJECT","room":"A1 101","weeks":"ONCE"}],"grades":[]}""";
         postJson("/api/courses", course.formatted("\"2026-10-06\"")).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.classes[0].date").value("2026-10-06"))
                 .andExpect(jsonPath("$.classes[0].dateGiven").doesNotExist());
         postJson("/api/courses", course.formatted("null")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void plansKeepRangesAndPassTheirNewNameToTheWeek() throws Exception {
+        String plan = """
+                {"name":"%s","items":[{"exercise":"Romanian deadlift","sets":2,"reps":"8-10","tempo":"3010","rir":"0","restMin":3},{"exercise":"Dead hang","sets":1,"reps":"max"}]}""";
+        String session = """
+                {"weekday":%d,"type":"%s","title":"Training A","part":%s,"startsOn":"2026-12-28"%s}""";
+        postJson("/api/workout-plans", plan.formatted("Training A")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items[0].reps").value("8-10"))
+                .andExpect(jsonPath("$.items[0].restMin").value(3.0))
+                .andExpect(jsonPath("$.items[1].tempo").isEmpty());
+        postJson("/api/training-sessions", session.formatted(1, "STRENGTH", "\"MORNING\"", "")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.endAfterStart").doesNotExist());
+        postJson("/api/training-sessions", session.formatted(2, "RUN", "null", "")).andExpect(status().isCreated());
+
+        putJson("/api/workout-plans/1", plan.formatted("Full body A")).andExpect(status().isOk());
+        mvc.perform(get("/api/training-sessions"))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].title").value("Full body A"))
+                .andExpect(jsonPath("$[0].part").value("MORNING"))
+                .andExpect(jsonPath("$[1].title").value("Training A"));
+
+        postJson("/api/training-sessions", session.formatted(8, "RUN", "null", "")).andExpect(jsonPath("$.detail").value("weekday"));
+        postJson("/api/training-sessions", session.formatted(1, "RUN", "null", ",\"endsOn\":\"2026-12-01\"")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void oneTimeIsLeftOutAndTheRestStays() throws Exception {
+        // A daily task goes on to tomorrow, also when it was put on another hour today.
+        LocalDate today = LocalDate.now();
+        postJson("/api/tasks", """
+                {"title":"Stretch","repeat":"DAILY","dueDate":"%sT18:00:00","repeatFrom":"%sT07:00:00"}""".formatted(today, today)).andExpect(status().isCreated());
+        mvc.perform(post("/api/tasks/1/skip")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueDate").value(today.plusDays(1) + "T07:00:00"))
+                .andExpect(jsonPath("$.repeatFrom").isEmpty());
+        postJson("/api/tasks", "{\"title\":\"Once\"}");
+        mvc.perform(post("/api/tasks/2/skip")).andExpect(status().isConflict());
+
+        postJson("/api/training-sessions", """
+                {"weekday":3,"type":"RUN","title":"Intervals","startsOn":"2026-12-28","moves":[
+                {"date":"2026-12-30","toDate":"2026-12-30","skipped":true},{"date":"2027-01-06","toDate":"2027-01-07","startsAt":"18:30"}]}""")
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/training-sessions"))
+                .andExpect(jsonPath("$[0].moves[0].skipped").value(true))
+                .andExpect(jsonPath("$[0].moves[1].skipped").isEmpty());
+
+        postJson("/api/courses", """
+                {"name":"Databases","classes":[{"weekday":1,"startsAt":"08:15","endsAt":"09:45","kind":"LECTURE"}],
+                "cancelled":[{"date":"2026-12-28","startsAt":"08:15"}]}""").andExpect(status().isCreated());
+        mvc.perform(get("/api/courses")).andExpect(jsonPath("$[0].cancelled[0].date").value("2026-12-28")).andExpect(jsonPath("$[0].classes", hasSize(1)));
+    }
+
+    @Test
+    void timeOffHasAFirstAndALastDay() throws Exception {
+        String off = """
+                {"kind":"%s","startsOn":"2027-02-01","endsOn":"%s"}""";
+        postJson("/api/time-off", off.formatted("HOLIDAY", "2027-02-01")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.endAfterStart").doesNotExist());
+        putJson("/api/time-off/1", off.formatted("ILLNESS", "2027-02-07")).andExpect(jsonPath("$.endsOn").value("2027-02-07"));
+        postJson("/api/time-off", off.formatted("HOLIDAY", "2027-01-31")).andExpect(status().isBadRequest());
+        postJson("/api/time-off", off.formatted("PARTY", "2027-02-02")).andExpect(jsonPath("$.detail").value("kind"));
+        mvc.perform(delete("/api/time-off/1")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/time-off")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    /** Deleting only hides it, so that the next sync does not bring it back; undoing the deletion shows it again. */
+    @Test
+    void deletedActivityFromStravaCanBeBroughtBack() throws Exception {
+        Activity run = new Activity();
+        run.setType("RUN");
+        run.setStartTime(LocalDateTime.of(2026, 12, 27, 9, 0));
+        run.setDurationS(1800);
+        run.setStravaId("77");
+        long id = activities.save(run).getId();
+        String json = mvc.perform(get("/api/activities")).andReturn().getResponse().getContentAsString();
+        mvc.perform(delete("/api/activities/" + id)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/activities")).andExpect(jsonPath("$", hasSize(0)));
+        putJson("/api/activities/" + id, json.substring(1, json.length() - 1)).andExpect(status().isOk());
+        mvc.perform(get("/api/activities")).andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].stravaId").value("77"));
     }
 
     @Test

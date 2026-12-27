@@ -18,7 +18,7 @@ export default function QuickAdd({ onClose }) {
   const [kind, setKind] = useState(null);
   const choose = (k) => {
     if (k.form) return setKind(k);
-    navigate('/gym?new=1');
+    navigate('/training?new=1');
     return onClose();
   };
   const Form = kind?.form;

@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { CalendarDays, ChartColumn, Contrast, Ellipsis, Maximize, Minimize, Plus, Settings, Sun, Timer } from 'lucide-react';
+import { CalendarDays, ChartColumn, Contrast, Ellipsis, Flame, Maximize, Minimize, Plus, Settings, Sun, Timer } from 'lucide-react';
 import { Button, Tile, Toast } from './components/ui';
 import QuickAdd from './components/QuickAdd';
+import RestTimer from './components/RestTimer';
 import { LISTS, listQuery } from './lib/api';
 import { clock } from './lib/format';
 import { FocusProvider } from './components/FocusProvider';
@@ -14,12 +15,12 @@ import TodayPage from './pages/TodayPage';
 import TasksPage from './pages/TasksPage';
 import CalendarPage from './pages/CalendarPage';
 import FocusPage from './pages/FocusPage';
-import GymPage from './pages/GymPage';
 import RunPage from './pages/RunPage';
 import WeightPage from './pages/WeightPage';
 import HabitsPage from './pages/HabitsPage';
 import StudyPage from './pages/StudyPage';
 import StatsPage from './pages/StatsPage';
+import TrainingPage from './pages/TrainingPage';
 import SettingsPage from './pages/SettingsPage';
 
 // `tab` pages are always in reach on a phone, the rest is behind "More".
@@ -30,14 +31,14 @@ const PAGES = [
   { path: '/study', ...MODULES.study, page: StudyPage },
   { path: '/focus', label: 'Focus', icon: Timer, tone: 'indigo', page: FocusPage },
   { path: '/habits', ...MODULES.mind, page: HabitsPage },
-  { path: '/gym', ...MODULES.gym, page: GymPage, tab: true, gap: true },
+  { path: '/training', label: 'Training', icon: Flame, tone: 'orange', page: TrainingPage, tab: true, gap: true },
   { path: '/running', ...MODULES.run, page: RunPage },
   { path: '/weight', ...MODULES.body, page: WeightPage, tab: true },
   { path: '/stats', label: 'Statistics', icon: ChartColumn, tone: 'mint', page: StatsPage, gap: true },
   { path: '/settings', label: 'Settings', icon: Settings, tone: 'gray', page: SettingsPage },
 ];
 
-// The page has the colour of its icon, apart from these two, whose icons would make dull or glaring buttons.
+// The page has the colour of its icon, apart from these, whose icons would make dull, glaring or alarming buttons.
 const ACCENTS = { '/': 'blue', '/settings': 'blue' };
 
 export default function App() {
@@ -107,6 +108,7 @@ function Shell() {
       </main>
       <button type="button" className="fab" aria-label="Add" onClick={() => setAdding(true)}><Plus /></button>
       {adding && <QuickAdd onClose={() => setAdding(false)} />}
+      <RestTimer />
       <Toast />
     </div>
   );

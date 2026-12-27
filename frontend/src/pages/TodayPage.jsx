@@ -1,23 +1,28 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Angry, Frown, Heart, Laugh, Meh, Plus, Smile } from 'lucide-react';
+import { Angry, CalendarDays, Frown, Heart, Laugh, Meh, Plus, Smile } from 'lucide-react';
 import { Chart } from '../components/charts';
 import DaySky from '../components/DaySky';
 import { TaskForm } from '../components/forms';
 import HabitTicks from '../components/HabitTicks';
 import Rings from '../components/Rings';
+import Schedule from '../components/Schedule';
+import SessionLine from '../components/SessionLine';
 import TaskRow from '../components/TaskRow';
 import { Empty, IconButton, Modal, Panel, Tile } from '../components/ui';
-import WeekSheet from '../components/WeekSheet';
 import WeightLog from '../components/WeightLog';
 import { api, useAction, useList, useSave, useSettings, useWeights } from '../lib/api';
-import { MOODS } from '../lib/catalog';
+import { MOODS, TIME_OFF } from '../lib/catalog';
 import { addDays, daysBetween, formatDay, timeOf, today, weekDays } from '../lib/dates';
 import { groupSets, volume, weightChange, weightTrend } from '../lib/fitness';
 import { clock, fmt, signed, sum } from '../lib/format';
-import { ACTIVITY_ICONS, MODULES, activityTone, toneIn } from '../lib/modules';
-import { CLASS_KINDS, EXAM_KINDS, classesOn, dayWord } from '../lib/study';
+import { ACTIVITY_ICONS, MODULES, activityTone } from '../lib/modules';
+import { repeats } from '../lib/repeat';
+import { EXAM_KINDS, dayWord } from '../lib/study';
+import { timeOffOn } from '../lib/training';
 import { byUrgency, dayOfTask, isLate } from '../lib/tasks';
+import { useDiscard } from '../lib/useDiscard';
+import { useWeekPlan } from '../lib/useTraining';
 
 export default function TodayPage() {
   const [params, setParams] = useSearchParams();
@@ -27,43 +32,58 @@ export default function TodayPage() {
   return (
     <div className="page fit">
       <div className="hero"><DaySky day={day} onPick={show} /><DayRings day={day} /></div>
-      <WeekSheet day={day} onPick={show} />
       <div className="day-panels grow">
+        <DayPlan day={day} />
         <DayTasks day={day} />
-        <div className="stack"><DayStudy day={day} /><DayTraining day={day} /></div>
-        <div className="stack"><DayHabits day={day} /><DayNote key={day} day={day} /></div>
-        <DayWeight day={day} />
+        <div className="stack"><DayTraining day={day} /><DayExams day={day} /><DayHabits day={day} /></div>
+        <div className="stack last"><DayWeight day={day} /><DayNote key={day} day={day} /></div>
       </div>
     </div>
   );
 }
 
-/** How far the day and the week have come. A goal that is not set in the settings has no ring. */
+/** How far the day and the week have come. Without a goal in the settings, training is counted against the plan; with neither it has no ring. */
 function DayRings({ day }) {
   const goals = useSettings();
   const tasks = useList('tasks').filter((x) => dayOfTask(x) === day);
   const habits = useList('habits');
   const workouts = useList('workouts');
   const activities = useList('activities');
+  const plan = useWeekPlan(day);
   const week = weekDays(day);
   const km = sum(activities.filter((a) => a.type === 'RUN' && week.includes(a.startTime.slice(0, 10))), (a) => a.distanceM) / 1000;
+  const planned = plan.filter((e) => e.type === 'STRENGTH').length;
+  const runs = plan.filter((e) => e.type === 'RUN');
+  const running = goals.weekKmGoal ? { value: km, goal: Number(goals.weekKmGoal), unit: 'km' } : { value: runs.filter((e) => e.record).length, goal: runs.length || null, unit: 'runs' };
   const rings = [
     { key: 'plan', value: tasks.filter((x) => x.status === 'DONE').length, goal: tasks.length, note: 'on this day' },
-    { key: 'gym', value: workouts.filter((w) => week.includes(w.date)).length, goal: Number(goals.weekGymGoal) || null, note: 'this week' },
+    { key: 'gym', value: workouts.filter((w) => week.includes(w.date)).length, goal: Number(goals.weekGymGoal) || planned || null, note: 'this week' },
     { key: 'mind', value: habits.filter((h) => h.days.includes(day)).length, goal: habits.length, note: 'on this day' },
-    { key: 'run', value: km, goal: Number(goals.weekKmGoal) || null, unit: 'km', note: 'this week' },
+    { key: 'run', ...running, note: 'this week' },
   ].filter((r) => r.goal !== null).map((r) => ({ ...r, ...MODULES[r.key], share: r.goal ? r.value / r.goal : 0 }));
   return (
     <section className="panel day-rings" aria-label="Goals">
       <Rings rings={rings} label={rings.map((r) => `${r.label} ${Math.round(r.share * 100)}%`).join(', ')} />
       <ul>
         {rings.map((r) => <li key={r.key} data-tone={r.tone}><span>{r.label} <small>{r.note}</small></span><b>{fmt(r.value, 1)}<small>/{r.goal}{r.unit && ` ${r.unit}`}</small></b></li>)}
+        <li className="more"><Link to={`/stats?view=week&day=${day}`}>Week in review</Link></li>
       </ul>
     </section>
   );
 }
 
+/** The day hour by hour: classes, tasks and training together. */
+function DayPlan({ day }) {
+  const days = useMemo(() => [day], [day]);
+  return (
+    <Panel title="Day plan" icon={CalendarDays} tone="blue" className="day-plan" action={<Link to={`/calendar?day=${day}`}>Whole week</Link>}>
+      <Schedule days={days} />
+    </Panel>
+  );
+}
+
 function DayTasks({ day }) {
+  const discard = useDiscard();
   const tasks = useList('tasks');
   const save = useSave('tasks');
   const [title, setTitle] = useState('');
@@ -80,29 +100,23 @@ function DayTasks({ day }) {
         <input aria-label="New task for this day" placeholder="New task for this day" maxLength={255} value={title} onChange={(e) => setTitle(e.target.value)} />
         <IconButton icon={Plus} label="Add task" type="submit" disabled={!title.trim()} />
       </form>
-      {list.length > 0 && <ul className="rows">{list.map((x) => <TaskRow key={x.id} task={x} onEdit={setEditing} showDay={dayOfTask(x) !== day} />)}</ul>}
+      {list.length > 0 && <ul className="rows">{list.map((x) => <TaskRow key={x.id} task={x} onEdit={setEditing} showDay={dayOfTask(x) !== day} {...(repeats(x) && { deleteLabel: 'Skip this one', onDelete: () => discard({ kind: 'task', item: x, title: x.title }) })} />)}</ul>}
       {editing && <Modal title="Task" onClose={() => setEditing(null)}><TaskForm task={editing} onDone={() => setEditing(null)} /></Modal>}
     </Panel>
   );
 }
 
-function DayStudy({ day }) {
-  const courses = useList('courses');
-  const classes = classesOn(day, courses, useSettings());
+function DayExams({ day }) {
   const exams = useList('exams').filter((e) => e.startsAt.slice(0, 10) >= day && daysBetween(day, e.startsAt) <= 14).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  if (!classes.length && !exams.length) return null;
-  const kind = (list, id) => list.find((k) => k.id === id)?.label;
+  if (!exams.length) return null;
   return (
-    <Panel title="Studies" icon={MODULES.study.icon} tone="purple" action={<Link to="/study">Timetable</Link>}>
+    <Panel title="Exams" icon={MODULES.study.icon} tone="purple" action={<Link to="/study">Studies</Link>}>
       <ul className="rows">
-        {classes.map((c) => (
-          <li key={c.key} className="line" data-tone={toneIn(courses, c.course)}><span className="hour">{c.startsAt.slice(0, 5)}</span><span><b>{c.course.name}</b><small>{[kind(CLASS_KINDS, c.kind), c.room, `until ${c.endsAt.slice(0, 5)}`].filter(Boolean).join(', ')}</small></span></li>
-        ))}
         {exams.map((e) => {
           const days = daysBetween(day, e.startsAt);
           return (
             <li key={`e${e.id}`} className="line exam"><span className="countdown">{days ? <><b>{days}</b><small>{dayWord(days)}</small></> : <small>today</small>}</span>
-              <span><b>{e.title}</b><small>{[kind(EXAM_KINDS, e.kind), formatDay(e.startsAt), timeOf(e.startsAt), e.room].filter(Boolean).join(', ')}</small></span></li>
+              <span><b>{e.title}</b><small>{[EXAM_KINDS.find((k) => k.id === e.kind)?.label, formatDay(e.startsAt), timeOf(e.startsAt), e.room].filter(Boolean).join(', ')}</small></span></li>
           );
         })}
       </ul>
@@ -146,11 +160,15 @@ function DayNote({ day }) {
 function DayTraining({ day }) {
   const workouts = useList('workouts').filter((w) => w.date === day);
   const activities = useList('activities');
+  const plan = useWeekPlan(day);
+  const off = timeOffOn(day, useList('time-off'));
+  const planned = plan.filter((e) => e.day === day && e.state !== 'done');
   const mine = activities.filter((a) => a.startTime.startsWith(day)).sort((a, b) => a.startTime.localeCompare(b.startTime));
   return (
-    <Panel title="Training" icon={MODULES.gym.icon} tone="orange" action={<Link to="/gym?new=1">Start workout</Link>}>
-      {!workouts.length && !mine.length && <Empty>No training on this day.</Empty>}
+    <Panel title="Training" icon={MODULES.gym.icon} tone="orange" action={planned.length ? <Link to="/training">Plan</Link> : <Link to="/training?new=1">Start workout</Link>}>
+      {!planned.length && !workouts.length && !mine.length && <Empty>{off ? `${TIME_OFF.find((k) => k.id === off.kind).label}, no training planned.` : plan.length ? 'A rest day.' : 'No training on this day.'}</Empty>}
       <ul className="rows">
+        {planned.map((e) => <SessionLine key={e.key} entry={e} />)}
         {workouts.map((w) => (
           <li key={`w${w.id}`} className="line"><Tile icon={MODULES.gym.icon} tone="orange" /><span><b>{w.name}</b><small>{groupSets(w.sets).map((g) => g.exercise).join(', ')}</small></span>
             <span className="line-end">{fmt(volume(w.sets))} kg<small>{w.sets.length} {w.sets.length === 1 ? 'set' : 'sets'}</small></span></li>

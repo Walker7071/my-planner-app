@@ -34,7 +34,7 @@ New-Item -ItemType Directory -Force $jar | Out-Null
 Copy-Item "$root\backend\target\my-planner.jar" $jar
 if (Test-Path $app) { Remove-Item -Recurse -Force $app }
 Invoke-Step 'Create the program' {
-    & "$env:JAVA_HOME\bin\jpackage.exe" --type app-image --name 'My Planner' --app-version 2.3.0 `
+    & "$env:JAVA_HOME\bin\jpackage.exe" --type app-image --name 'My Planner' --app-version 2.7.0 `
         --input $jar --main-jar my-planner.jar --dest "$root\dist" --icon "$root\packaging\my-planner.ico" `
         --add-modules 'java.se,jdk.unsupported,jdk.crypto.ec,jdk.zipfs' `
         --jlink-options '--strip-debug --no-header-files --no-man-pages --compress zip-6' `

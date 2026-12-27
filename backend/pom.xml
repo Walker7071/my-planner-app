@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.planner</groupId>
 	<artifactId>backend</artifactId>
-	<version>2.3.0</version>
+	<version>2.7.0</version>
 	<name>My Planner</name>
 	<description>Personal planner and training hub</description>
 	<url/>

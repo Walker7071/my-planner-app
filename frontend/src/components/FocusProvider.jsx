@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSave } from '../lib/api';
+import { chime } from '../lib/chime';
 import { nowLocal } from '../lib/dates';
 import { FOCUS_PRESETS, FocusContext } from '../lib/focus';
 import { toast } from '../lib/toast';
@@ -52,20 +53,4 @@ export function FocusProvider({ children }) {
     setPreset: (p) => reset('work', p),
   };
   return <FocusContext value={value}>{children}</FocusContext>;
-}
-
-function chime() {
-  const audio = new AudioContext();
-  [660, 880].forEach((frequency, i) => {
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    const at = audio.currentTime + i * 0.25;
-    osc.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.2, at);
-    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.6);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(at);
-    osc.stop(at + 0.6);
-  });
-  setTimeout(() => audio.close(), 1500);
 }

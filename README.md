@@ -4,28 +4,36 @@
 
 A personal planner that keeps tasks, studies, training and body weight in one place. It runs on your own computer, needs no account or login, and can import workouts from Strava.
 
-![The Today page: the time of day with the next events, goal rings, a week at a glance, and tasks, studies, habits and weight for the chosen day](screenshots/today.png)
+![The Today page: the time of day with the next events, goal rings, the day hour by hour, and tasks, training, exams, habits and weight beside it](screenshots/today.png)
 
 | Weight | Statistics |
 | :---: | :---: |
 | ![Weight curve, weekly averages and the way to the goal](screenshots/weight.png) | ![A year of training and weekly charts](screenshots/stats.png) |
-| **Gym** | **Running** |
-| ![Workout plans, history and progress](screenshots/gym.png) | ![Weekly distance, pace and best times](screenshots/running.png) |
+| **Training plan** | **Calendar** |
+| ![A week of planned and finished training above the gym workouts](screenshots/training.png) | ![A week hour by hour with classes, tasks, exams and training, and the chosen day written out](screenshots/calendar.png) |
+| **Gym progress** | **Running** |
+| ![Workout history, estimated one-rep max, weekly volume, sets per muscle group and records](screenshots/gym.png) | ![Weekly distance, pace and best times](screenshots/running.png) |
 | **Studies** | **Habits** |
 | ![Timetable, grades and exams](screenshots/studies.png) | ![Habits day by day and the share of targets met](screenshots/habits.png) |
+| **Workout in progress** | **Week in review** |
+| ![Exercises with last time's sets, the weight for today and the rest timer](screenshots/workout.png) | ![The plan against what was done, records and the week ahead](screenshots/week.png) |
 
 The screenshots show example data.
 
 ## What it does
 
-- **Today:** a clock with what comes next, rings that fill up with your goals, the whole week on one sheet, and everything about the chosen day below it.
-- **Tasks and calendar:** list or board, priorities, categories, repeating tasks.
+- **Today:** a clock with what comes next, rings that fill up with your goals, the day hour by hour, and everything else about it beside. The arrows go one day back or forward.
+- **Calendar:** a week with hours or a whole month. Drag a task, a planned workout or an exam to another hour or day, or to the strip on top when the hour does not matter; pull the lower edge of a task or a workout to make it longer. The cross on an entry takes it off that day. Whatever repeats, such as a workout, a class or a daily task, changes that one time only, and every change can be undone.
+- **Clashes:** when a workout meets a class or an exam, or leaves no time to get there, the calendar says so and offers the nearest free hour at a press. The Training page looks four weeks ahead.
+- **Tasks:** list or board, priorities, categories, repeating tasks.
 - **Studies:** timetable with odd and even weeks or imported from a CSV file, exams with a countdown, grades, averages weighted by ECTS, absences.
 - **Focus and habits:** a work and break timer, habits with streaks.
-- **Gym:** workout plans, set-by-set logging with last time's weights, records, estimated one-rep max, sets per muscle group.
+- **Training:** your week of gym sessions and runs, repeated in the calendar and on Today. It ticks itself off when you save a workout or a run arrives from Strava, also a day late. Gym plans have sets, rep ranges, tempo, reps in reserve and rest; workouts are logged set by set, and the progress view shows records, estimated one-rep max and sets per muscle group.
+- **Weights and rest:** the weight for today is filled in from your last sets and the rep range of the plan: more once every set reached the top of the range, less when none reached the bottom. After each set a timer counts the rest the plan asks for.
+- **Time off:** a holiday, an illness or exam weeks. Workouts planned for those days are skipped without counting as missed, or moved to free days of the same week.
 - **Running:** weekly distance, pace, best times and race predictions.
 - **Weight:** one number a day, a 7-day average that evens out daily swings, weekly changes, and the date you reach your goal at the current pace.
-- **Statistics:** all of the above over 4 weeks to a year.
+- **Statistics:** all of the above over 4 weeks to a year, or one week in review: the plan against what was done, the figures next to the week before, new records and what comes next.
 
 There is a black and a white theme, and every area has its own colour, the same in the menu, the calendar and the charts. The layout grows with the window up to full screen on a large monitor, and also fits a phone-sized window.
 
@@ -77,10 +85,11 @@ Everything is stored in the `.my-planner` folder in your user directory:
 | File | Contents |
 | :--- | :--- |
 | `planner.mv.db` | the database |
+| `backups` | one copy of the database a day, made while the program runs |
 | `integrations.properties` | Strava keys; not included in backups |
 | `window` | settings of the app window |
 
-To make a backup, choose **Settings → Download a backup**. To restore it, turn the program off and unpack the zip into `.my-planner`, replacing `planner.mv.db`.
+The copies of the last two weeks stay, and one a month for a year. **Settings → Backups** makes one at once and can send every copy to a second folder as well, for example on another disk. To restore a copy, turn the program off and unpack the zip into `.my-planner`, replacing `planner.mv.db`.
 
 The server only accepts connections from the same computer, and only the Strava import uses the internet.
 
@@ -93,7 +102,7 @@ cd frontend && npm install && npm run dev # pages on http://localhost:5173
 
 | Command | Where | What it does |
 | :--- | :--- | :--- |
-| `./mvnw test` | `backend` | API and import tests; Strava is replaced by a local stand-in |
+| `./mvnw test` | `backend` | tests of the API, the import and the backups; Strava is replaced by a local stand-in |
 | `npm test` | `frontend` | tests of the calculations |
 | `npm run lint` | `frontend` | ESLint |
 | `npm run build` | `frontend` | builds the pages into the backend, which then serves them itself |

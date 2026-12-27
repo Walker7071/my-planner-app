@@ -21,14 +21,16 @@ export function weekNumber(day, semesterStart) {
   return Math.ceil(((thursday - new Date(thursday.getFullYear(), 0, 1, 12)) / DAY + 1) / 7);
 }
 
-/** Classes on a given day, by hour, with the subject attached. Outside the semester there are only those with a date of their own. */
+const sameHour = (a, b) => a.startsAt.slice(0, 5) === b.startsAt.slice(0, 5);
+
+/** Classes on a given day, by hour, with the subject attached. Cancelled ones are left out. Outside the semester there are only those with a date of their own. */
 export function classesOn(day, courses, { semesterStart, semesterEnd } = {}) {
   const inSemester = !(semesterStart && day < semesterStart) && !(semesterEnd && day > semesterEnd);
   const weekday = weekdayOf(day);
   const parity = Math.abs(weekNumber(day, semesterStart) % 2) === 1 ? 'ODD' : 'EVEN';
   return courses
     .filter((c) => !c.archived)
-    .flatMap((c) => c.classes.map((slot, i) => ({ ...slot, key: `${c.id}-${i}`, course: c })))
+    .flatMap((c) => c.classes.map((slot, i) => ({ ...slot, key: `${c.id}-${i}`, course: c })).filter((s) => !c.cancelled?.some((x) => x.date === day && sameHour(x, s))))
     .filter((s) => (s.weeks === 'ONCE' ? s.date === day : inSemester && s.weekday === weekday && (s.weeks === 'ALL' || s.weeks === parity)))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
@@ -52,8 +54,8 @@ export const ectsAverage = (courses) => weighted(courses.filter((c) => c.finalGr
 
 export const minutesOf = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
-/** Puts overlapping classes side by side: every slot gets a column and the number of columns in its cluster. */
-export function layoutDay(slots) {
+/** Puts overlapping things side by side: each gets a column and the number of columns in its cluster. They come in order of `from`. */
+export function sideBySide(slots) {
   const placed = [];
   let cluster = [];
   let clusterEnd = 0;
@@ -63,14 +65,16 @@ export function layoutDay(slots) {
     cluster = [];
   };
   for (const slot of slots) {
-    const start = minutesOf(slot.startsAt);
-    if (start >= clusterEnd) close();
-    const taken = new Set(cluster.filter((s) => minutesOf(s.endsAt) > start).map((s) => s.column));
+    if (slot.from >= clusterEnd) close();
+    const taken = new Set(cluster.filter((s) => s.to > slot.from).map((s) => s.column));
     let column = 0;
     while (taken.has(column)) column++;
     cluster.push({ ...slot, column });
-    clusterEnd = Math.max(cluster.length === 1 ? 0 : clusterEnd, minutesOf(slot.endsAt));
+    clusterEnd = Math.max(cluster.length === 1 ? 0 : clusterEnd, slot.to);
   }
   close();
   return placed;
 }
+
+/** Classes of one day, laid out side by side where they overlap. */
+export const layoutDay = (classes) => sideBySide(classes.map((c) => ({ ...c, from: minutesOf(c.startsAt), to: minutesOf(c.endsAt) })));

@@ -26,6 +26,7 @@ export function CourseForm({ course, onDone }) {
   const fold = (course?.classes ?? []).filter((c) => c.weeks === 'ONCE').length > 4;
   const classes = useRows((course?.classes ?? []).map((c) => ({ ...c, startsAt: c.startsAt.slice(0, 5), endsAt: c.endsAt.slice(0, 5), folded: fold && c.weeks === 'ONCE' })),
     { weekday: 1, startsAt: '08:00', endsAt: '09:30', kind: 'LECTURE', weeks: 'ALL', room: '' });
+  const cancelled = useRows(course?.cancelled ?? []);
   const grades = useRows(course?.grades ?? [], { title: '', grade: 4, weight: 1 });
 
   const submit = (e) => {
@@ -36,6 +37,7 @@ export function CourseForm({ course, onDone }) {
       classes: classes.rows.map(({ startsAt, endsAt, kind, weeks, ...c }) => ({
         startsAt, endsAt, kind, weeks, room: c.room || null, ...(weeks === 'ONCE' ? { date: c.date, weekday: weekdayOf(c.date) } : { date: null, weekday: Number(c.weekday) }),
       })),
+      cancelled: cancelled.rows,
       grades: grades.rows.filter((g) => g.title.trim()).map((g) => ({ title: g.title.trim(), grade: num(g.grade), weight: num(g.weight) || 1 })),
     }, { onSuccess: () => { toast('Saved'); onDone(); } });
   };
@@ -70,6 +72,9 @@ export function CourseForm({ course, onDone }) {
         )}
         {classes.rows.map((c, i) => !c.folded && classRow(c, i))}
         <Button quiet onClick={classes.add}><Plus />Add class</Button>
+        {cancelled.rows.map((c, i) => (
+          <p key={`${c.date}${c.startsAt}`} className="cancelled-class"><span>Cancelled: {formatDay(c.date, { weekday: 'short', day: 'numeric', month: 'short' })}, {c.startsAt.slice(0, 5)}</span><Button quiet onClick={() => cancelled.remove(i)}>Bring back</Button></p>
+        ))}
       </div>
       <h3 className="wide">Partial grades</h3>
       <div className="wide row-list">
@@ -89,7 +94,7 @@ export function CourseForm({ course, onDone }) {
   );
 }
 
-export function ExamForm({ exam, date, onDone }) {
+export function ExamForm({ exam, date, onDone, removal }) {
   const save = useSave('exams');
   const courses = useList('courses').filter((c) => !c.archived || c.id === exam?.courseId);
   const { values: v, field } = useFields({
@@ -114,7 +119,7 @@ export function ExamForm({ exam, date, onDone }) {
       <Field label="Time" type="time" {...field('time')} />
       <Field wide label="Room" maxLength={255} {...field('room')} />
       <Field wide as="textarea" label="Scope and notes" rows={3} maxLength={4000} {...field('notes')} />
-      <FormActions onCancel={onDone} busy={save.isPending} />
+      <FormActions onCancel={onDone} busy={save.isPending} {...removal} />
     </form>
   );
 }

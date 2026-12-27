@@ -8,6 +8,7 @@ export const ERRORS = {
   offline: { label: 'No answer. Check your internet connection.' },
   badResponse: { label: 'The service gave an unexpected answer.' },
   invalid: { label: 'Check what you entered.' },
+  folder: { label: 'This folder cannot be used. Enter the full path of a folder that exists.' },
   server: { label: 'Something went wrong. Try again.' },
   down: { label: 'The program is not responding. Start it again.' },
 };
@@ -33,7 +34,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 }
 
 /** Everything the pages need. The data is one person's diary on a local server, so it is simply loaded whole. */
-export const LISTS = ['tasks', 'habits', 'workouts', 'workout-plans', 'activities', 'body', 'focus', 'days', 'courses', 'exams', 'settings'];
+export const LISTS = ['tasks', 'habits', 'workouts', 'workout-plans', 'training-sessions', 'time-off', 'activities', 'body', 'focus', 'days', 'courses', 'exams', 'settings'];
 export const listQuery = (name) => ({ queryKey: [name], queryFn: () => api(name), staleTime: 60_000 });
 
 const NONE = [];
@@ -47,27 +48,45 @@ export const useWeights = () => useList('body').filter((m) => m.weight).sort((a,
 
 const onError = (error) => toast(errorText(error.message), { error: true });
 
-/** Creates or updates, depending on whether the item has an id. */
-export function useSave(name) {
+/** Creates or updates, depending on whether the item has an id; `also` names other lists that the server changes with it. */
+export function useSave(name, also = []) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (item) => api(item.id ? `${name}/${item.id}` : name, { method: item.id ? 'PUT' : 'POST', body: item }),
-    onSuccess: () => client.invalidateQueries({ queryKey: [name] }),
+    onSuccess: () => Promise.all([name, ...also].map((n) => client.invalidateQueries({ queryKey: [n] }))),
     onError,
   });
 }
 
-/** Deletes at once and offers an undo, which stores the same item again. */
+/** Puts a changed item in place before the server answers, so that what was dragged stays where it was dropped. */
+export function useReplace() {
+  const client = useQueryClient();
+  const put = async (list, item) => {
+    await client.cancelQueries({ queryKey: [list] });
+    client.setQueryData([list], (old) => old.map((x) => (x.id === item.id ? item : x)));
+    await api(`${list}/${item.id}`, { method: 'PUT', body: item }).catch(onError);
+    client.invalidateQueries({ queryKey: [list] });
+  };
+  return ({ list, before, after }, message) => {
+    put(list, after);
+    toast(message, { action: 'Undo', onAction: () => put(list, before) });
+  };
+}
+
+/**
+ * Deletes at once and offers an undo, which stores the same item again. An activity from Strava was only hidden, so it comes
+ * back under its own id. `list` can be given with the item instead of the name.
+ */
 export function useRemove(name) {
   const client = useQueryClient();
-  const refresh = () => client.invalidateQueries({ queryKey: [name] });
   return useMutation({
-    mutationFn: ({ item }) => api(`${name}/${item.id}`, { method: 'DELETE' }),
-    onSuccess: (_, { item, undo = true }) => {
+    mutationFn: ({ item, list = name }) => api(`${list}/${item.id}`, { method: 'DELETE' }),
+    onSuccess: (_, { item, list = name, undo = true }) => {
+      const refresh = () => client.invalidateQueries({ queryKey: [list] });
       refresh();
       toast('Deleted', undo && {
         action: 'Undo',
-        onAction: () => api(name, { method: 'POST', body: item }).then(refresh, onError),
+        onAction: () => (item.stravaId ? api(`${list}/${item.id}`, { method: 'PUT', body: item }) : api(list, { method: 'POST', body: item })).then(refresh, onError),
       });
     },
     onError,

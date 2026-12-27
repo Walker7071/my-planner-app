@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CalendarDays, CalendarRange, ChartColumn, Gauge, List, Plus, Route, Sparkles, Target, Timer, Trophy } from 'lucide-react';
 import { Chart } from '../components/charts';
 import { ActivityForm } from '../components/forms';
+import NextSession from '../components/NextSession';
 import { Button, Empty, Meter, Modal, PageHead, Panel, RowActions, Stat, Stats, Tile } from '../components/ui';
 import { useList, useRemove, useSettings } from '../lib/api';
 import { ACTIVITY_TYPES } from '../lib/catalog';
@@ -32,10 +33,7 @@ export default function RunPage() {
   const recent = since(addDays(today(), -180)).filter((r) => r.distanceM >= 2000);
   const predictions = racePredictions(since(addDays(today(), -90)));
   const label = (a) => ACTIVITY_TYPES.find((x) => x.id === a.type)?.label;
-  const erase = (a) => {
-    const imported = Boolean(a.stravaId);
-    if (!imported || window.confirm('Delete this activity from the planner? It stays on Strava.')) remove.mutate({ item: a, undo: !imported });
-  };
+  const erase = (a) => remove.mutate({ item: a });
 
   return (
     <div className="page fit">
@@ -45,6 +43,7 @@ export default function RunPage() {
       )}
       <Stats>
           <Stat icon={CalendarRange} label="This week" value={fmt(km(week), 1)} unit="km" />
+          <NextSession type="RUN" label="Next run" />
           <Stat icon={CalendarDays} label="30 days" value={fmt(km(month), 1)} unit="km" note={`Runs: ${month.length}`} />
           <Stat icon={Gauge} label="Pace, 30 days" value={month.length ? clock(sum(month, (r) => r.durationS) / km(month)) : '–'} unit="/km" />
           <Stat icon={Route} label="Longest run" value={runs.length ? fmt(Math.max(...runs.map((r) => r.distanceM)) / 1000, 1) : '–'} unit="km" />
