@@ -76,6 +76,8 @@
 }
 
 html { font-size: 16px; }
+/* A swipe to the side changes the day; the browser must not take it for "back". */
+html.away { overscroll-behavior-x: none; }
 @media (min-width: 861px) {
   html { font-size: clamp(14px, min(0.667vw + 6.93px, 1.48vh + 2.67px), 44px); }
 }
@@ -687,10 +689,14 @@ table + .small, .table-wrap + .small { margin-top: 0.7rem; }
 .exercise .muted { margin-bottom: 0.5rem; font-size: 0.86rem; }
 .exercise.add { display: grid; gap: 0.75rem; align-content: start; justify-items: start; background: none; box-shadow: none; outline: 0.12rem dashed var(--edge); outline-offset: -0.12rem; }
 .exercise.add .field { width: 100%; }
-.set { display: grid; grid-template-columns: 1.6rem 1fr 1fr 2rem; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
-.set.hold { grid-template-columns: 1.6rem 1fr 2rem; }
+.set { display: grid; grid-template-columns: 2rem 1fr 1fr 2rem; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
+.set.hold { grid-template-columns: 2rem 1fr 2rem; }
 .set.hold input { max-width: 7rem; }
-.set > span { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: color-mix(in oklab, var(--c) 24%, transparent); color: var(--t); font-size: 0.86rem; font-weight: 650; }
+/* The number of a set is also the button that ticks it off. */
+.set-tick { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: color-mix(in oklab, var(--c) 24%, transparent); color: var(--t); font-size: 0.92rem; font-weight: 700; }
+.set-tick:hover { background: color-mix(in oklab, var(--c) 42%, transparent); }
+.set-tick[aria-pressed='true'] { background: var(--f); color: var(--on); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4); }
+.set-tick .lucide { width: 1.1rem; height: 1.1rem; stroke-width: 3; }
 .set label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.86rem; color: var(--muted); }
 .set input { font-size: 1.1rem; font-weight: 600; color: var(--ink); text-align: center; padding: 0.25rem; }
 .set .icon-btn { width: 2rem; height: 2rem; }
@@ -783,6 +789,14 @@ table + .small, .table-wrap + .small { margin-top: 0.7rem; }
 .mood-week li[style*='--level: 0'] i { background: var(--fill-2); }
 .mood-week small { color: var(--muted); }
 
+/* On top of the pages on the phone, when there is something to know. */
+.phone-bar { display: flex; align-items: center; gap: 0.65rem; margin-bottom: var(--gap); padding: 0.5rem 0.6rem 0.5rem 1rem; min-height: 2.9rem; border-radius: 1.45rem; background: color-mix(in oklab, var(--c) 20%, transparent); box-shadow: var(--rim); font-size: 0.94rem; line-height: 1.3; }
+.phone-bar > span { flex: 1; }
+.phone-bar > .lucide { color: var(--t); }
+.phone-steps { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); align-items: center; gap: 1.1rem; }
+.qr { display: block; width: 100%; border-radius: 1rem; box-shadow: 0 0 0 1px var(--line); }
+.phone-steps + .small { margin-top: 0.8rem; }
+.sync-state > svg { flex: none; }
 .settings .small { overflow-wrap: anywhere; }
 .settings .form + .small { margin-top: 0.8rem; }
 .sync-state + .small, .small + .sync-state { margin-top: 0.7rem; }
@@ -918,6 +932,14 @@ table + .small, .table-wrap + .small { margin-top: 0.7rem; }
   .nav-link:not(.tab, .more) { display: none; }
   .nav.open .nav-link:not(.more, .wide-only) { display: flex; }
   .nav-link.more { display: flex; }
+  /* In the gym the fingers are big and in a hurry. */
+  .set { grid-template-columns: 3rem 1fr 1fr 2.2rem; gap: 0.55rem; margin-bottom: 0.55rem; }
+  .set.hold { grid-template-columns: 3rem 1fr 2.2rem; }
+  .set-tick { width: 3rem; height: 3rem; font-size: 1.1rem; }
+  .set-tick .lucide { width: 1.5rem; height: 1.5rem; }
+  .set input { min-height: 3rem; border-radius: 1.1rem; font-family: var(--digits); font-size: 1.4rem; font-weight: 750; }
+  .set .icon-btn { width: 2.2rem; height: 3rem; }
+  .phone-bar { margin: 0.75rem 0.75rem 0; }
   .fab { position: fixed; right: 1rem; bottom: calc(5.7rem + env(safe-area-inset-bottom)); z-index: 9; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; border: 0; border-radius: 50%; color: var(--on); background: linear-gradient(170deg, color-mix(in oklab, var(--f), white 14%), var(--f)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1rem 1.8rem -0.5rem var(--c); }
   .fab .lucide { width: 1.6rem; height: 1.6rem; }
   .toast-area { bottom: calc(5.7rem + env(safe-area-inset-bottom)); }

@@ -7,6 +7,8 @@ const read = () => root.dataset.theme ?? 'dark';
 
 export function setTheme(theme) {
   root.dataset.theme = theme;
+  // The bar with the clock above the app on the phone.
+  document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#ffffff' : '#000000';
   localStorage.setItem('theme', theme);
   listeners.forEach((l) => l());
 }

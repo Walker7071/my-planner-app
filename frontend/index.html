@@ -6,10 +6,13 @@
     <meta name="description" content="Your day, studies, training and weight in one place." />
     <title>My Planner</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icon-maskable.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#000000" />
     <script>
       // Applied before the first paint, so the theme never flashes.
       document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+      if (localStorage.getItem('theme') === 'light') document.querySelector('meta[name="theme-color"]').content = '#ffffff';
     </script>
   </head>
   <body>

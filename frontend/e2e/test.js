@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
 import { NOW } from './dates.js';
+import { PHONE } from './network.js';
 import { client, fill } from './sample.js';
 
 const JAR = fileURLToPath(new URL('../../backend/target/my-planner.jar', import.meta.url));
@@ -20,7 +21,9 @@ export const test = base.extend({
   server: [async ({}, use) => { // eslint-disable-line no-empty-pattern
     const port = await freePort();
     const data = fs.mkdtempSync(path.join(os.tmpdir(), 'my-planner-e2e-'));
-    const program = spawn(JAVA, ['-Xmx256m', '-jar', JAR], { env: { ...process.env, PLANNER_PORT: String(port), PLANNER_DATA_DIR: data }, stdio: ['ignore', 'pipe', 'pipe'] });
+    // The phone of the user is let in from the start, and the Tailscale of this computer is left alone.
+    fs.writeFileSync(path.join(data, 'phone.properties'), `host=${PHONE.host}\nlogin=${PHONE.login}\n`);
+    const program = spawn(JAVA, ['-Xmx256m', '-jar', JAR], { env: { ...process.env, PLANNER_PORT: String(port), PLANNER_DATA_DIR: data, PLANNER_TAILSCALE: 'none' }, stdio: ['ignore', 'pipe', 'pipe'] });
     const log = [];
     const over = new Promise((resolve) => { program.once('exit', resolve); });
     for (const out of [program.stdout, program.stderr]) out.on('data', (text) => log.push(text));

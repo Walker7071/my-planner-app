@@ -22,6 +22,7 @@ function Countdown({ endsAt, seconds }) {
       if (now > 0) return;
       stopRest();
       chime();
+      navigator.vibrate?.([250, 120, 250]);
       toast('Rest is over. Next set.');
     }, 250);
     return () => clearInterval(tick);

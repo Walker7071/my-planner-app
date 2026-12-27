@@ -74,3 +74,25 @@ test('a file that is no backup changes nothing', async ({ page, api, allowed }) 
   expect((await api('run')).run).toBe(run);
   expect(await api.find('tasks', 'Buy groceries')).toBeTruthy();
 });
+
+test('the phone is let in with a code to scan', async ({ page }) => {
+  let status = { on: false, ready: true, address: null, lastSeen: null, problem: null };
+  await page.route('**/api/phone', (route) => {
+    if (route.request().method() === 'PUT') {
+      const { on: wanted } = route.request().postDataJSON();
+      status = { ...status, on: wanted, ready: !wanted, address: wanted ? 'https://planner.example.ts.net' : null };
+    }
+    return route.fulfill({ json: status });
+  });
+  await on(page).go('/settings');
+  const phone = panel(page, 'Phone');
+  await phone.getByRole('switch').click();
+  await expect(phone).toContainText('Preparing a safe address');
+  status.ready = true;
+  await expect(phone.getByRole('img', { name: 'QR code of https://planner.example.ts.net' })).toBeVisible();
+  await phone.getByRole('switch').click();
+  await expect(phone.getByRole('img')).toHaveCount(0);
+  status.problem = 'noHttps';
+  await page.reload();
+  await expect(phone).toContainText('Enable HTTPS');
+});

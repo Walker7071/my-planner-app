@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { nowLocal, today } from '../lib/dates';
+import { AWAY, useConnection } from '../lib/phone';
 import { remindersAhead } from '../lib/reminders';
 import { useDayLists } from '../lib/useTraining';
 
@@ -10,6 +11,8 @@ import { useDayLists } from '../lib/useTraining';
  */
 export default function ReminderSync() {
   const lists = useDayLists();
+  const { online, waiting } = useConnection();
+  const ready = !AWAY || (online && !waiting);
   const [day, setDay] = useState(today);
   useEffect(() => {
     const timer = setInterval(() => setDay(today()), 600_000);
@@ -18,7 +21,7 @@ export default function ReminderSync() {
   const text = useMemo(() => JSON.stringify(remindersAhead(lists, nowLocal(), day)), [lists, day]);
   useEffect(() => {
     // A failure is no news for the user: the next change or the next start sends the list again.
-    api('reminders', { method: 'PUT', body: JSON.parse(text) }).catch(() => {});
-  }, [text]);
+    if (ready) api('reminders', { method: 'PUT', body: JSON.parse(text) }).catch(() => {});
+  }, [text, ready]);
   return null;
 }

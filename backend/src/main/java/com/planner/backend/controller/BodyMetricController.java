@@ -16,6 +16,18 @@ public class BodyMetricController extends CrudController<BodyMetric> {
         this.metrics = repository;
     }
 
+    /** Two measurements of a day are changes of the same thing. */
+    @Override
+    protected String thing(BodyMetric metric) {
+        return name() + "/" + metric.getDate();
+    }
+
+    @Override
+    public BodyMetric create(BodyMetric metric) {
+        BodyMetric there = metrics.findByDate(metric.getDate()).orElse(null);
+        return there == null || changes.takes(thing(metric)) ? super.create(metric) : there;
+    }
+
     /** One row per day: saving a second measurement for the same date replaces the first. */
     @Override
     protected void beforeSave(BodyMetric existing, BodyMetric metric) {

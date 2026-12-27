@@ -51,6 +51,18 @@ export function nextHold(last, { sets, reps }) {
   return { weight: 0, change: 0, why: every ? `Every set reached ${goal} last time. Hold longer or take a harder variant.` : `Aim for ${goal} in every set.` };
 }
 
+/**
+ * What a set most likely comes to, to be written down with one press: the same as the last time (`last` is that set) within the
+ * planned range, and its lower end with more weight. Null when nothing is known.
+ */
+export function likely({ target, weight }, last, hold) {
+  const range = hold ? holdRange(target) : repRange(target);
+  const before = hold ? last?.seconds : last?.reps;
+  if (!range) return before || null;
+  if (!before || (!hold && weight > last.weight)) return range[0];
+  return Math.min(range[1], Math.max(range[0], before));
+}
+
 /** The smallest useful change of a weight, in kg: light dumbbells go up in smaller steps than a barbell. */
 const stepOf = (weight) => (weight < 20 ? 1 : 2.5);
 

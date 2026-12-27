@@ -1,5 +1,6 @@
 package com.planner.backend.config;
 
+import com.planner.backend.phone.PhoneAccess;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,22 +13,33 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * There is no login, so the API must only answer the app itself. Binding to 127.0.0.1 keeps other computers out;
- * this filter keeps out web pages open in the same browser (cross-site requests and DNS rebinding).
+ * this filter keeps out web pages open in the same browser (cross-site requests and DNS rebinding). The one way in from
+ * outside is the phone of the user, about which {@link PhoneAccess} decides.
  */
 @Component
 public class LocalOnlyFilter extends OncePerRequestFilter {
 
     private static final Set<String> LOCAL_HOSTS = Set.of("localhost", "127.0.0.1");
 
+    private final PhoneAccess phone;
+
+    public LocalOnlyFilter(PhoneAccess phone) {
+        this.phone = phone;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String origin = request.getHeader("Origin");
-        if (!LOCAL_HOSTS.contains(request.getServerName()) || (origin != null && !isLocal(origin))) {
+        if (PhoneAccess.isFromOutside(request) ? phone.lets(request) : isFromHere(request)) {
+            chain.doFilter(request, response);
+        } else {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
         }
-        chain.doFilter(request, response);
+    }
+
+    private static boolean isFromHere(HttpServletRequest request) {
+        String origin = request.getHeader("Origin");
+        return LOCAL_HOSTS.contains(request.getServerName()) && (origin == null || isLocal(origin));
     }
 
     private static boolean isLocal(String origin) {

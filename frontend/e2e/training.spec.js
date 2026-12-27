@@ -91,3 +91,30 @@ test('a saved workout is edited and repeated, and records show seconds', async (
   await expect(page.locator('.gym')).toBeVisible();
   expect(await api('workouts')).toHaveLength(6);
 });
+
+test('one press ticks a set off and another one takes it back', async ({ page }) => {
+  await on(page).go('/training?start=Push');
+  const tick = (name, n) => card(page, name).getByRole('button', { name: `Set ${n} done` });
+  await tick('Bench press', 1).click();
+  await expect(input(page, 'Bench press', 1)).toHaveValue('6'); // heavier than the last time, so the lower end of 6-8
+  await expect(tick('Bench press', 1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.rest-timer')).toBeVisible();
+  await tick('Bench press', 1).click();
+  await expect(input(page, 'Bench press', 1)).toHaveValue('');
+  await tick('Plank', 1).click();
+  await expect(input(page, 'Plank', 0)).toHaveValue('40');
+  // Nothing is known about a new exercise, so the field opens.
+  await page.getByLabel('Add exercise').fill('Hip thrust');
+  await page.locator('.exercise.add').getByRole('button', { name: 'Add' }).click();
+  await tick('Hip thrust', 1).click();
+  await expect(input(page, 'Hip thrust', 1)).toBeFocused();
+});
+
+test('without the internet the planner on the computer goes on working', async ({ page, api }) => {
+  const { go } = on(page);
+  await go('/');
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await page.getByLabel('New task for this day').fill('Written without the internet');
+  await page.getByLabel('New task for this day').press('Enter');
+  await expect.poll(async () => Boolean(await api.find('tasks', 'Written without the internet'))).toBe(true);
+});

@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/Walker7071/my-planner-app/actions/workflows/ci.yml/badge.svg)](https://github.com/Walker7071/my-planner-app/actions/workflows/ci.yml)
 
-A personal planner that keeps tasks, studies, training and body weight in one place. It runs on your own computer, needs no account or login, and can import workouts from Strava.
+A personal planner that keeps tasks, studies, training and body weight in one place. It runs on your own computer, opens on your phone too, needs no login, and can import workouts from Strava.
 
-**[Download for Windows](https://github.com/Walker7071/my-planner-app/releases/latest)** · [how to install it](#install-on-windows)
+**[Download for Windows](https://github.com/Walker7071/my-planner-app/releases/latest)** · [how to install it](#install-on-windows) · [how to use it on a phone](#on-your-phone)
 
 ![The Today page: the time of day with the next events, goal rings, the day hour by hour, and tasks, training, exams, habits and weight beside it](screenshots/today.png)
 
@@ -35,13 +35,13 @@ The screenshots show example data.
 - **Studies:** timetable with odd and even weeks or imported from a CSV file, exams with a countdown, grades, averages weighted by ECTS, absences.
 - **Focus and habits:** a work and break timer, habits with streaks.
 - **Training:** your week of gym sessions and runs, repeated in the calendar and on Today. It ticks itself off when you save a workout or a run arrives from Strava, also a day late. Gym plans have sets, rep ranges, tempo, reps in reserve and rest; workouts are logged set by set, exercises such as the plank in seconds, and the progress view shows records, estimated one-rep max and sets per muscle group.
-- **Weights and rest:** the weight for today is filled in from your last sets and the rep range of the plan: more once every set reached the top of the range, less when none reached the bottom. After each set a timer counts the rest the plan asks for.
+- **Weights and rest:** the weight for today is filled in from your last sets and the rep range of the plan: more once every set reached the top of the range, less when none reached the bottom. One press on the number of a set ticks it off as planned. After each set a timer counts the rest the plan asks for.
 - **Time off:** a holiday, an illness or exam weeks. Workouts planned for those days are skipped without counting as missed, or moved to free days of the same week.
 - **Running:** weekly distance, pace, best times and race predictions.
 - **Weight:** one number a day, a 7-day average that evens out daily swings, weekly changes, and the date you reach your goal at the current pace.
 - **Statistics:** all of the above over 4 weeks to a year, or one week in review: the plan against what was done, the figures next to the week before, new records and what comes next.
 
-There is a black and a white theme, and every area has its own colour, the same in the menu, the calendar and the charts. The layout grows with the window up to full screen on a large monitor, and also fits a phone-sized window.
+There is a black and a white theme, and every area has its own colour, the same in the menu, the calendar and the charts. The layout grows with the window up to full screen on a large monitor, and has its own arrangement for a phone.
 
 ## Install on Windows
 
@@ -54,6 +54,22 @@ The app opens in its own window if Chrome or Edge is installed, otherwise in you
 Closing the window leaves the program running in the background, so it can remind you and import workouts. Its icon beside the clock opens the window again or turns the program off. **Settings → Start with Windows** starts it quietly when you sign in.
 
 To update, unpack the newer version and start it: it turns the older one off and takes over its data.
+
+## On your phone
+
+![The planner on a phone: the Today page, a workout with its sets ticked off and the rest timer running, and the training week](screenshots/phone.png)
+
+The phone shows the same planner with the same data, as an app on the home screen. It keeps a copy, so it also works in a gym without reception or while the computer is off: you see everything, log workouts, weight, tasks and habits, and the changes go to the computer the next time you open the planner and both are online. If you changed the same thing in both places, the later change stays.
+
+The connection goes through [Tailscale](https://tailscale.com), a private network between your own devices that is free for personal use. To set it up once:
+
+1. Install Tailscale on the computer and on the phone, and sign in to the same account on both.
+2. In the Tailscale console give the computer a neutral name under [Machines](https://login.tailscale.com/admin/machines), for example `planner`. The next step puts this name into a public list of certificates.
+3. Press **Enable HTTPS** under [DNS](https://login.tailscale.com/admin/dns).
+4. In the planner on the computer turn on **Settings → Phone** and scan the code with the phone.
+5. Open the page in Chrome (Android) or Safari (iPhone) and press **Install**, or **Add to Home screen** in the menu of the browser.
+
+Tailscale stays on on the phone; without it the planner works on its copy. The phone reaches only your plans and records. Backups, Strava keys and the program itself stay at the computer, which is also the one that shows the reminders.
 
 ## Strava
 
@@ -92,11 +108,12 @@ Everything is stored in the `.my-planner` folder in your user directory:
 | `planner.mv.db` | the database |
 | `backups` | one copy of the database a day, made while the program runs |
 | `integrations.properties` | Strava keys; not included in backups |
+| `phone.properties` | the Tailscale account that is let in from the phone; only while **Settings → Phone** is on |
 | `window` | settings of the app window |
 
 The copies of the last two weeks stay, and one a month for a year. **Settings → Backups** makes one at once and can send every copy to a second folder as well, for example on another disk. **Restore** brings back any of them, or a file from another place, and first copies what you have now, so that can be undone too.
 
-The server only accepts connections from the same computer, and only the Strava import uses the internet.
+The server listens only on the computer it runs on. If you turn the phone on, Tailscale passes encrypted requests on to it, and it answers only those that come from your own Tailscale account. Nothing is stored in a cloud. Apart from that only the Strava import uses the internet.
 
 ## Development
 
@@ -113,7 +130,7 @@ cd frontend && npm install && npm run dev # pages on http://localhost:5173
 | `npm test` | `frontend` | tests of the calculations |
 | `npm run lint` | `frontend` | ESLint |
 | `npm run build` | `frontend` | builds the pages into the backend, which then serves them itself |
-| `npm run e2e` | `frontend` | tests in Chrome on invented data, against the packaged server: run `npm run build` and `./mvnw package` first |
+| `npm run e2e` | `frontend` | tests in Chrome on invented data, against the packaged server, also as a phone that loses its connection: run `npm run build` and `./mvnw package` first |
 
 All of these run on GitHub after every change.
 
@@ -124,7 +141,9 @@ $env:JAVA_HOME = "C:\path\to\jdk-21"
 powershell -ExecutionPolicy Bypass -File .\build-app.ps1
 ```
 
-`PLANNER_PORT` changes the port and `PLANNER_DATA_DIR` the data folder.
+`PLANNER_PORT` changes the port, `PLANNER_DATA_DIR` the data folder and `PLANNER_TAILSCALE` the path of the Tailscale command.
+
+The phone works on its copy first: `frontend/src/lib/phone.js` keeps and sends the changes, `frontend/sw.js` keeps the pages, and `Changes.java` on the server sees to it that nothing is stored twice and that the later change wins.
 
 Built with React 19, Vite, React Router and TanStack Query on Spring Boot 4, Java 21 and H2.
 

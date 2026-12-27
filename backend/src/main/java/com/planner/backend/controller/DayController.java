@@ -1,6 +1,7 @@
 package com.planner.backend.controller;
 
 import com.planner.backend.model.DayLog;
+import com.planner.backend.phone.Changes;
 import com.planner.backend.repository.DayLogRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -24,9 +25,11 @@ public class DayController {
     }
 
     private final DayLogRepository logs;
+    private final Changes changes;
 
-    public DayController(DayLogRepository logs) {
+    public DayController(DayLogRepository logs, Changes changes) {
         this.logs = logs;
+        this.changes = changes;
     }
 
     @GetMapping
@@ -35,15 +38,27 @@ public class DayController {
     }
 
     @PutMapping("/{date}")
-    public synchronized DayLog saveDay(@PathVariable LocalDate date, @Valid @RequestBody DayChanges changes) {
+    public synchronized DayLog saveDay(@PathVariable LocalDate date, @Valid @RequestBody DayChanges sent) {
         DayLog log = logs.findById(date).orElseGet(DayLog::new);
         log.setDate(date);
-        if (changes.mood() != null) {
-            log.setMood(changes.mood() == 0 ? null : changes.mood());
+        // The mood and the note are two things: one may have been written on the phone and the other on the computer.
+        String mood = "days/" + date + "/mood";
+        String note = "days/" + date + "/note";
+        boolean newMood = sent.mood() != null && changes.takes(mood);
+        boolean newNote = sent.note() != null && changes.takes(note);
+        if (newMood) {
+            log.setMood(sent.mood() == 0 ? null : sent.mood());
         }
-        if (changes.note() != null) {
-            log.setNote(changes.note().isBlank() ? null : changes.note());
+        if (newNote) {
+            log.setNote(sent.note().isBlank() ? null : sent.note());
         }
-        return logs.save(log);
+        DayLog saved = logs.save(log);
+        if (newMood) {
+            changes.note(mood);
+        }
+        if (newNote) {
+            changes.note(note);
+        }
+        return saved;
     }
 }

@@ -19,8 +19,8 @@ public class CourseController extends CrudController<Course> {
 
     /** Exams of a deleted subject go with it. */
     @Override
-    public void delete(Long id) {
-        super.delete(id);
-        exams.deleteAll(exams.findByCourseId(id));
+    protected void remove(Course course) {
+        super.remove(course);
+        exams.deleteAll(exams.findByCourseId(course.getId()));
     }
 }

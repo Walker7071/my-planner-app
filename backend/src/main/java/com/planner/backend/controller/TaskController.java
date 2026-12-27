@@ -27,7 +27,7 @@ public class TaskController extends CrudController<Task> {
             task.setCompletedAt(null);
             return;
         }
-        task.setCompletedAt(wasDone ? existing.getCompletedAt() : LocalDateTime.now());
+        task.setCompletedAt(wasDone ? existing.getCompletedAt() : changes.time());
         if (!wasDone && repeats(task)) {
             repository.save(nextOccurrence(task));
             // The finished copy stops repeating, so reopening and closing it does not create duplicates.
@@ -39,12 +39,17 @@ public class TaskController extends CrudController<Task> {
     @PostMapping("/{id}/skip")
     public Task skip(@PathVariable Long id) {
         Task task = find(id);
+        if (!changes.takes(thing(task))) {
+            return task;
+        }
         if (!repeats(task)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
         task.setDueDate(nextDate(task));
         task.setRepeatFrom(null);
-        return repository.save(task);
+        Task saved = repository.save(task);
+        changes.note(thing(saved));
+        return saved;
     }
 
     private static boolean repeats(Task task) {

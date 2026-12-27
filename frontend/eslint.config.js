@@ -22,6 +22,11 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
+    files: ['sw.js'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: { ...globals.serviceworker, __FILES__: 'readonly' } },
+  },
+  {
     // The browser tests run in Node, and parts of them in the page.
     files: ['*.config.js', 'e2e/**/*.js'],
     extends: [js.configs.recommended],

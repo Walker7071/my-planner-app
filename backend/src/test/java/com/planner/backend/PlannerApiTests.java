@@ -1,11 +1,13 @@
 package com.planner.backend;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,6 +24,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -87,11 +90,12 @@ class PlannerApiTests {
     @Test
     void editingHabitKeepsItsHistory() throws Exception {
         postJson("/api/habits", "{\"name\":\"Stretching\",\"weeklyTarget\":5}").andExpect(status().isCreated());
-        mvc.perform(post("/api/habits/1/days/2026-12-24")).andExpect(jsonPath("$.days", hasSize(1)));
+        mvc.perform(put("/api/habits/1/days/2026-12-24")).andExpect(jsonPath("$.days", hasSize(1)));
+        mvc.perform(put("/api/habits/1/days/2026-12-24")).andExpect(jsonPath("$.days", hasSize(1)));
         putJson("/api/habits/1", "{\"name\":\"Mobility\",\"weeklyTarget\":3,\"days\":[]}")
                 .andExpect(jsonPath("$.name").value("Mobility"))
                 .andExpect(jsonPath("$.days", hasSize(1)));
-        mvc.perform(post("/api/habits/1/days/2026-12-24")).andExpect(jsonPath("$.days", hasSize(0)));
+        mvc.perform(delete("/api/habits/1/days/2026-12-24")).andExpect(jsonPath("$.days", hasSize(0)));
     }
 
     @Test
@@ -286,6 +290,74 @@ class PlannerApiTests {
             return r;
         })).andExpect(status().isForbidden());
         mvc.perform(get("/api/tasks").header("Origin", "http://localhost:5173")).andExpect(status().isOk());
+    }
+
+    /** Tailscale passes on what the sender wrote as the name of the computer, so "localhost" there opens nothing. */
+    @Test
+    void requestsFromTheNetworkAreNotTakenForLocalOnes() throws Exception {
+        mvc.perform(get("/api/lists").header("X-Forwarded-For", "100.64.0.7")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/lists").header("Tailscale-User-Login", "someone@example.com")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/lists").header("X-Forwarded-Host", "localhost")).andExpect(status().isForbidden());
+    }
+
+    private ResultActions fromPhone(MockHttpServletRequestBuilder request, String id, long minutesAgo, String json) throws Exception {
+        return mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(json).header("X-Change-Id", id).header("X-Change-Age", minutesAgo * 60_000));
+    }
+
+    @Test
+    void aChangeSentTwiceIsMadeOnce() throws Exception {
+        String task = "{\"title\":\"Groceries\"}";
+        fromPhone(post("/api/tasks"), "a", 60, task).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(1));
+        fromPhone(post("/api/tasks"), "a", 61, task).andExpect(jsonPath("$.id").value(1));
+        fromPhone(post("/api/tasks"), "b", 60, task).andExpect(jsonPath("$.id").value(2));
+        String daily = "{\"title\":\"Stretch\",\"repeat\":\"DAILY\",\"dueDate\":\"%sT18:00:00\"}".formatted(LocalDate.now());
+        postJson("/api/tasks", daily);
+        fromPhone(post("/api/tasks/3/skip"), "c", 0, "").andExpect(jsonPath("$.dueDate").value(LocalDate.now().plusDays(1) + "T18:00:00"));
+        fromPhone(post("/api/tasks/3/skip"), "c", 0, "").andExpect(jsonPath("$.dueDate").value(LocalDate.now().plusDays(1) + "T18:00:00"));
+        mvc.perform(get("/api/tasks")).andExpect(jsonPath("$", hasSize(3)));
+    }
+
+    @Test
+    void ofTwoChangesTheLaterOneWinsWheneverItArrives() throws Exception {
+        postJson("/api/tasks", "{\"title\":\"Written on the computer\"}");
+        fromPhone(put("/api/tasks/1"), "a", 30, "{\"title\":\"Older, from the phone\"}")
+                .andExpect(header().string("X-Change-Result", "older")).andExpect(jsonPath("$.title").value("Written on the computer"));
+        fromPhone(delete("/api/tasks/1"), "b", 30, "").andExpect(status().isNoContent());
+        mvc.perform(get("/api/tasks")).andExpect(jsonPath("$", hasSize(1)));
+        fromPhone(put("/api/tasks/1"), "c", 0, "{\"title\":\"Newer, from the phone\"}").andExpect(header().doesNotExist("X-Change-Result"))
+                .andExpect(jsonPath("$.title").value("Newer, from the phone"));
+
+        // One measurement a day, wherever it was written down.
+        postJson("/api/body", "{\"date\":\"2026-12-20\",\"weight\":81.2}");
+        fromPhone(post("/api/body"), "d", 30, "{\"date\":\"2026-12-20\",\"weight\":80.1}").andExpect(jsonPath("$.weight").value(81.2));
+        fromPhone(post("/api/body"), "e", 0, "{\"date\":\"2026-12-20\",\"weight\":80.9}").andExpect(jsonPath("$.weight").value(80.9));
+
+        // The mood and the note of a day are apart, and so are the settings.
+        putJson("/api/days/2026-12-24", "{\"mood\":4}");
+        fromPhone(put("/api/days/2026-12-24"), "f", 30, "{\"mood\":1,\"note\":\"From the phone\"}")
+                .andExpect(jsonPath("$.mood").value(4)).andExpect(jsonPath("$.note").value("From the phone"));
+        putJson("/api/settings", "{\"weightGoal\":\"78\"}");
+        fromPhone(put("/api/settings"), "g", 30, "{\"weightGoal\":\"70\",\"height\":\"181\"}")
+                .andExpect(jsonPath("$.weightGoal").value("78")).andExpect(jsonPath("$.height").value("181"));
+    }
+
+    @Test
+    void whatWasDoneWithoutAConnectionKeepsItsTime() throws Exception {
+        LocalDateTime before = LocalDateTime.now().minusMinutes(121);
+        postJson("/api/tasks", "{\"title\":\"Groceries\"}");
+        String json = fromPhone(post("/api/tasks"), "a", 120, "{\"title\":\"Bread\",\"status\":\"DONE\"}").andReturn().getResponse().getContentAsString();
+        LocalDateTime done = LocalDateTime.parse(JsonPath.<String>read(json, "$.completedAt"));
+        assertThat(done).isBetween(before, before.plusMinutes(2));
+    }
+
+    @Test
+    void everythingComesAtOnceAndOnlyWhenItChanged() throws Exception {
+        postJson("/api/tasks", "{\"title\":\"Groceries\"}");
+        String tag = mvc.perform(get("/api/lists")).andExpect(jsonPath("$.tasks", hasSize(1))).andExpect(jsonPath("$['workout-plans']", hasSize(0)))
+                .andExpect(jsonPath("$.settings").isMap()).andExpect(jsonPath("$.keys()", hasSize(13))).andReturn().getResponse().getHeader("ETag");
+        mvc.perform(get("/api/lists").header("If-None-Match", tag)).andExpect(status().isNotModified());
+        postJson("/api/tasks", "{\"title\":\"Bread\"}");
+        mvc.perform(get("/api/lists").header("If-None-Match", tag)).andExpect(status().isOk());
     }
 
     @Test

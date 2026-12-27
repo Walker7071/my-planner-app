@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { goalText, isHold, lastSets, nextHold, nextWeight, repRange, timeRange } from './progress.js';
+import { goalText, isHold, lastSets, nextHold, nextWeight, repRange, timeRange, likely } from './progress.js';
 
 const sets = (...list) => list.map(([weight, reps]) => ({ weight, reps }));
 const plan = { sets: 3, reps: '6-8' };
@@ -58,4 +58,16 @@ test('a hold is told how long, from seconds and from what was written down as re
   assert.match(nextHold([{ weight: 0, reps: 30 }, { weight: 0, reps: 30 }], goal).why, /^Every set/);
   assert.equal(nextHold(held(30), { sets: 1, reps: 'max' }), null);
   assert.equal(nextHold(undefined, goal), null);
+});
+
+test('one press writes down what a set most likely came to', () => {
+  const last = { weight: 80, reps: 7 };
+  assert.equal(likely({ target: '6-8', weight: 80 }, last), 7);
+  assert.equal(likely({ target: '6-8', weight: 82.5 }, last), 6, 'more weight: the lower end');
+  assert.equal(likely({ target: '6-8', weight: 80 }, { weight: 80, reps: 12 }), 8, 'never outside the plan');
+  assert.equal(likely({ target: '5', weight: 100 }, undefined), 5);
+  assert.equal(likely({ target: 'max', weight: 0 }, { weight: 0, reps: 9 }), 9);
+  assert.equal(likely({ target: undefined, weight: 0 }, undefined), null);
+  assert.equal(likely({ target: '30-45 s', weight: 0 }, { weight: 0, reps: 0, seconds: 40 }, true), 40);
+  assert.equal(likely({ target: '30-45 s', weight: 0 }, undefined, true), 30);
 });

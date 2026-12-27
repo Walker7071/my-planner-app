@@ -3,6 +3,7 @@ package com.planner.backend.controller;
 import com.planner.backend.config.Quit;
 import com.planner.backend.config.RunningPlanner;
 import com.planner.backend.model.Setting;
+import com.planner.backend.phone.Changes;
 import com.planner.backend.repository.SettingRepository;
 import java.util.List;
 import java.util.Map;
@@ -18,10 +19,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AppController {
 
     private final SettingRepository settings;
+    private final Changes changes;
     private final Quit quit;
 
-    public AppController(SettingRepository settings, Quit quit) {
+    public AppController(SettingRepository settings, Changes changes, Quit quit) {
         this.settings = settings;
+        this.changes = changes;
         this.quit = quit;
     }
 
@@ -43,13 +46,11 @@ public class AppController {
 
     /** Stores the given settings; an empty value removes one, others stay as they are. */
     @PutMapping("/api/settings")
-    public Map<String, String> saveSettings(@RequestBody Map<String, String> changes) {
-        List<String> removed = changes.keySet().stream().filter(k -> isBlank(changes.get(k))).toList();
-        settings.deleteAllById(removed.stream().filter(settings::existsById).toList());
-        settings.saveAll(changes.entrySet().stream()
-                .filter(e -> !isBlank(e.getValue()))
-                .map(e -> new Setting(e.getKey(), e.getValue()))
-                .toList());
+    public Map<String, String> saveSettings(@RequestBody Map<String, String> sent) {
+        List<String> taken = sent.keySet().stream().filter(k -> changes.takes("settings/" + k)).toList();
+        settings.deleteAllById(taken.stream().filter(k -> isBlank(sent.get(k)) && settings.existsById(k)).toList());
+        settings.saveAll(taken.stream().filter(k -> !isBlank(sent.get(k))).map(k -> new Setting(k, sent.get(k))).toList());
+        taken.forEach(k -> changes.note("settings/" + k));
         return settings();
     }
 

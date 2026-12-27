@@ -19,6 +19,7 @@ import { byUrgency, dayOfTask } from '../lib/tasks';
 import { planWeek, timeOffOn } from '../lib/training';
 import { useDiscard } from '../lib/useDiscard';
 import { useSize } from '../lib/useSize';
+import { useSwipe } from '../lib/useSwipe';
 import { useTrainingLists } from '../lib/useTraining';
 
 const VIEWS = [{ id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }];
@@ -67,6 +68,7 @@ export default function CalendarPage() {
   }, [tasks, workouts, activities, exams, training, first, weeks]);
 
   const move = (n) => (view === 'week' ? show(addDays(day, n * 7)) : setMonth(addMonths(month, n)));
+  const swipe = useSwipe(move);
   const title = view === 'week' ? `${formatDay(week[0])} – ${formatDay(week[6], { day: 'numeric', month: 'short', year: 'numeric' })}` : formatDay(month, { month: 'long', year: 'numeric' });
   const classes = classesOn(day, useList('courses'), useSettings());
   const dayTasks = tasks.filter((x) => dayOfTask(x) === day).sort(byUrgency);
@@ -77,7 +79,7 @@ export default function CalendarPage() {
   const room = width < 40 * rem ? 3 : Math.max(2, Math.floor(((height / rem - 1.6) / weeks - 2.55) / 1.56));
 
   return (
-    <div className="page fit">
+    <div className="page fit" {...swipe}>
       <PageHead title={title}>
         <Segmented label="View" value={view} onChange={change} options={VIEWS} />
         <Button onClick={() => show(today())}>Today</Button>

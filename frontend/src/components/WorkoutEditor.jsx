@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Equal, Hourglass, Plus, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { Check, Equal, Hourglass, Plus, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { useList, useSave } from '../lib/api';
 import { EXERCISES } from '../lib/catalog';
 import { today } from '../lib/dates';
 import { parseHold, setText, volume } from '../lib/fitness';
 import { fmt, num } from '../lib/format';
-import { goalText, isHold, lastSets, nextHold, nextWeight } from '../lib/progress';
+import { AWAY } from '../lib/phone';
+import { goalText, isHold, lastSets, likely, nextHold, nextWeight } from '../lib/progress';
 import { startRest, stopRest } from '../lib/rest';
 import { toast } from '../lib/toast';
+import { useAwake } from '../lib/useAwake';
 import { clearDraft, saveDraft, toText } from '../lib/workoutDraft';
 import { Button, Field, IconButton, NumberField, Panel } from './ui';
 
@@ -27,6 +29,7 @@ export default function WorkoutEditor({ initial, onDone }) {
   const names = useMemo(() => [...new Set([...workouts.flatMap((w) => w.sets.map((s) => s.exercise)), ...EXERCISES.map((e) => e.label)])], [workouts]);
   const previous = useMemo(() => lastSets(workouts, draft.date, draft.id), [workouts, draft.date, draft.id]);
   const live = !draft.id && draft.startedAt && draft.date === today();
+  useAwake(AWAY && Boolean(live));
   const [resting, setResting] = useState(() => localStorage.getItem('restTimer') !== 'off');
   const switchRest = () => {
     localStorage.setItem('restTimer', resting ? 'off' : 'on');
@@ -46,6 +49,15 @@ export default function WorkoutEditor({ initial, onDone }) {
     const more = draft.exercises.some((e, i) => e.sets.some((s, j) => undone(s) && !(i === index && j === setIndex)));
     if (live && resting && more && undone(mine[setIndex]) && (num(result.reps) > 0 || parseHold(result.seconds))) startRest((plan?.restMin || REST_MIN) * 60);
     setExercise(index, (e) => ({ sets: e.sets.map((s, i) => (i === setIndex ? { ...s, ...result } : s)) }));
+  };
+  /** One press writes down what the set most likely came to; another one takes it back. With nothing to go by the field opens. */
+  const tick = (e, index, setIndex) => {
+    const { exercise, sets: mine } = draft.exercises[index];
+    const field = holds[index] ? 'seconds' : 'reps';
+    const done = !undone(mine[setIndex]);
+    const result = done ? '' : likely({ ...mine[setIndex], weight: num(mine[setIndex].weight) ?? 0 }, previous.get(exercise)?.[setIndex], holds[index]);
+    if (result === null) e.currentTarget.parentElement.querySelector('label:last-of-type input').focus();
+    else setResult(index, setIndex, { [field]: String(result) });
   };
   const addExercise = (e) => {
     e.preventDefault();
@@ -88,7 +100,7 @@ export default function WorkoutEditor({ initial, onDone }) {
             {e.plan && <Advice next={(holds[i] ? nextHold : nextWeight)(previous.get(e.exercise), e.plan)} />}
             {e.sets.map((s, j) => (
               <div key={j} className={holds[i] ? 'set hold' : 'set'}>
-                <span>{j + 1}</span>
+                <button type="button" className="set-tick" aria-pressed={!undone(s)} aria-label={`Set ${j + 1} done`} title={undone(s) ? 'Done as planned' : 'Not done'} onClick={(ev) => tick(ev, i, j)}>{undone(s) ? j + 1 : <Check aria-hidden="true" />}</button>
                 {holds[i] ? (
                   <label><input inputMode="numeric" aria-label={`Seconds, set ${j + 1}`} title="Seconds, or minutes as 1:30" maxLength={5} placeholder={goalText(s.target, true)} value={s.seconds ?? ''} onChange={(ev) => setResult(i, j, { seconds: ev.target.value })} /> seconds</label>
                 ) : (

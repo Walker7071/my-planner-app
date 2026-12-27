@@ -29,8 +29,7 @@ public class ActivityController extends CrudController<Activity> {
     }
 
     @Override
-    public void delete(Long id) {
-        Activity activity = find(id);
+    protected void remove(Activity activity) {
         if (activity.getStravaId() == null) {
             repository.delete(activity);
         } else {

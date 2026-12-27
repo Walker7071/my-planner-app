@@ -5,10 +5,12 @@ import { CalendarDays, ChartColumn, Contrast, Ellipsis, Flame, Maximize, Minimiz
 import { Button, Tile, Toast } from './components/ui';
 import ErrorBoundary from './components/ErrorBoundary';
 import Palette from './components/Palette';
+import PhoneBar from './components/PhoneBar';
 import QuickAdd from './components/QuickAdd';
 import ReminderSync from './components/ReminderSync';
 import RestTimer from './components/RestTimer';
 import { LISTS, listQuery } from './lib/api';
+import { AWAY } from './lib/phone';
 import { clock } from './lib/format';
 import { FocusProvider } from './components/FocusProvider';
 import { useFocusTimer } from './lib/focus';
@@ -40,21 +42,28 @@ const PAGES = [
   { path: '/running', ...MODULES.run, words: 'runs activities strava pace', page: RunPage },
   { path: '/weight', ...MODULES.body, words: 'body bmi goal', page: WeightPage, tab: true },
   { path: '/stats', label: 'Statistics', icon: ChartColumn, tone: 'mint', words: 'charts year week in review', page: StatsPage, gap: true },
-  { path: '/settings', label: 'Settings', icon: Settings, tone: 'gray', words: 'goals theme strava backup restore reminders notifications start with windows', page: SettingsPage },
+  { path: '/settings', label: 'Settings', icon: Settings, tone: 'gray', words: 'goals theme strava backup restore reminders notifications start with windows phone android iphone tailscale', page: SettingsPage },
 ];
 
 // The page has the colour of its icon, apart from these, whose icons would make dull, glaring or alarming buttons.
 const ACCENTS = { '/': 'blue', '/settings': 'blue' };
 
+const OUT_OF_REACH = {
+  program: { title: 'Cannot reach the program', text: 'Start My Planner again, then reload this window.' },
+  away: { title: 'Cannot reach the computer', text: 'For the first time the phone needs it: turn on Tailscale here and My Planner there. Later it works without a connection too.' },
+  refused: { title: 'The computer does not let this phone in', text: 'On the computer open Settings, Phone, and turn it on. Both devices have to use the same Tailscale account.' },
+};
+
 export default function App() {
   const lists = useQueries({ queries: LISTS.map(listQuery) });
-  const failed = lists.some((q) => q.isError && !q.data);
+  const failed = lists.find((q) => q.isError && !q.data);
 
   if (failed) {
+    const { title, text } = OUT_OF_REACH[failed.error.message] ?? OUT_OF_REACH.program;
     return (
       <div className="boot">
-        <h1>Cannot reach the program</h1>
-        <p>Start My Planner again, then reload this window.</p>
+        <h1>{title}</h1>
+        <p>{text}</p>
         <Button primary onClick={() => lists.forEach((q) => q.refetch())}>Try again</Button>
       </div>
     );
@@ -114,6 +123,7 @@ function Shell() {
         {!phone && <div className="nav-live"><RestTimer /><FocusBadge /></div>}
       </nav>
       <main>
+        {AWAY && <PhoneBar />}
         <ErrorBoundary key={pathname}>
           <Routes>
             {PAGES.map(({ path, page: Page }) => <Route key={path} path={path} element={<Page />} />)}

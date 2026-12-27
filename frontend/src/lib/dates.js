@@ -16,6 +16,13 @@ export const addMonths = (day, n) => {
   return toDay(new Date(d.getFullYear(), d.getMonth() + n, 1, 12));
 };
 
+/** The same day of the next month, or its last one: 31 January is followed by 28 February. */
+export const nextMonth = (day) => {
+  const d = toDate(day);
+  const last = new Date(d.getFullYear(), d.getMonth() + 2, 0).getDate();
+  return toDay(new Date(d.getFullYear(), d.getMonth() + 1, Math.min(d.getDate(), last), 12));
+};
+
 export const daysBetween = (from, to) => Math.round((toDate(to) - toDate(from)) / 86_400_000);
 
 /** 1 = Monday, 7 = Sunday. */

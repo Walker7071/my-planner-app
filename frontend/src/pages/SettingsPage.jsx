@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Bell, CircleAlert, CircleCheck, Contrast, Database, Download, Power, RefreshCw, RotateCcw, Save, Target, Zap } from 'lucide-react';
+import { PhoneAccess, PhoneState } from '../components/PhonePanel';
 import RestoreCopy from '../components/RestoreCopy';
 import { Button, Field, FormActions, NumberField, PageHead, Panel, Select, Switch } from '../components/ui';
 import { api, errorText, useAction, useSettings } from '../lib/api';
 import { formatPast, today } from '../lib/dates';
 import { num } from '../lib/format';
+import { AWAY, sync as syncPhone } from '../lib/phone';
 import { LEADS, REMINDERS } from '../lib/reminders';
 import { setTheme, useTheme } from '../lib/theme';
 import { toast } from '../lib/toast';
@@ -16,15 +18,22 @@ export default function SettingsPage() {
   return (
     <div className="page">
       <PageHead title="Settings" />
-      <div className="thirds settings"><div className="stack"><Goals /><Program /></div><div className="stack"><Reminders /><Strava /></div><div className="stack"><Appearance /><Backups /></div></div>
+      {AWAY
+        ? <div className="thirds settings"><div className="stack"><PhoneState /></div><div className="stack"><Goals /></div><div className="stack"><Appearance /><Strava /></div></div>
+        : <div className="thirds settings"><div className="stack"><Goals /><PhoneAccess /></div><div className="stack"><Reminders /><Strava /><Program /></div><div className="stack"><Appearance /><Backups /></div></div>}
     </div>
   );
 }
 
 const GOALS = ['weightGoal', 'height', 'weekKmGoal', 'weekGymGoal'];
 
+/** Starts afresh when the goals were changed on the other device. */
 function Goals() {
   const saved = useSettings();
+  return <GoalsForm key={GOALS.map((key) => saved[key]).join('/')} saved={saved} />;
+}
+
+function GoalsForm({ saved }) {
   const save = useAction((values) => api('settings', { method: 'PUT', body: values }), ['settings']);
   const { values: v, field } = useFields(saved);
   const submit = (e) => {
@@ -69,7 +78,10 @@ function Reminders() {
 function Strava() {
   const [params, setParams] = useSearchParams();
   const status = useQuery({ queryKey: ['integrations'], queryFn: () => api('integrations') }).data?.strava;
-  const sync = useAction((days) => api(`integrations/strava/sync${days ? `?days=${days}` : ''}`, { method: 'POST' }), ['integrations', 'activities']);
+  const sync = useAction(async (days) => {
+    await api(`integrations/strava/sync${days ? `?days=${days}` : ''}`, { method: 'POST' });
+    if (AWAY) await syncPhone(); // the new activities come with everything else
+  }, ['integrations', 'activities']);
   const connect = useAction((body) => api('integrations/strava', { method: 'PUT', body }), ['integrations']);
   const disconnect = useAction(() => api('integrations/strava', { method: 'DELETE' }), ['integrations']);
   const { values, field } = useFields({ clientId: '', clientSecret: '' });
@@ -88,6 +100,7 @@ function Strava() {
     }
   }, [result, setParams, startSync]);
 
+  if (AWAY && !status?.connected) return null; // the account is connected on the computer
   if (!status) return <Panel title="Strava" icon={Zap} tone="orange" />;
   if (status.connected) {
     const { lastSync, error, report } = status;
@@ -98,8 +111,8 @@ function Strava() {
         {report && <p className="muted">Activities checked: {report.activities}</p>}
         <div className="button-row">
           <Button primary disabled={sync.isPending} onClick={() => sync.mutate(null)}><RefreshCw className={sync.isPending ? 'spin' : ''} />{sync.isPending ? 'Importing…' : 'Sync now'}</Button>
-          <Button disabled={sync.isPending} onClick={() => sync.mutate(365)}>Import a full year</Button>
-          <Button quiet onClick={() => window.confirm('Disconnect the account? Imported activities stay in the planner.') && disconnect.mutate()}>Disconnect</Button>
+          {!AWAY && <Button disabled={sync.isPending} onClick={() => sync.mutate(365)}>Import a full year</Button>}
+          {!AWAY && <Button quiet onClick={() => window.confirm('Disconnect the account? Imported activities stay in the planner.') && disconnect.mutate()}>Disconnect</Button>}
         </div>
         <p className="muted small">While the program is running, new activities arrive by themselves every hour.</p>
       </Panel>
@@ -141,7 +154,7 @@ function Appearance() {
           </button>
         ))}
       </div>
-      <p className="muted small">Everything grows and shrinks with the window. F11 turns full screen on and off.</p>
+      {!AWAY && <p className="muted small">Everything grows and shrinks with the window. F11 turns full screen on and off.</p>}
     </Panel>
   );
 }

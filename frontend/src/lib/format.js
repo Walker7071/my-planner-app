@@ -18,6 +18,8 @@ export const signed = (n, digits = 1) => {
   return `${r > 0 ? '+' : r < 0 ? '\u2212' : ''}${fmt(Math.abs(r), digits)}`;
 };
 
+export const waitingText = (n) => `${n} ${n === 1 ? 'change waits' : 'changes wait'}`;
+
 /** A grade always shows one decimal place: 4.5 or 5.0. */
 export const fmtGrade = (g) => g.toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 

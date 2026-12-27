@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AWAY, change, list } from './phone';
 import { toast } from './toast';
 
 export const ERRORS = {
@@ -11,12 +12,18 @@ export const ERRORS = {
   backupFile: { label: 'This file is not a backup of My Planner.' },
   folder: { label: 'This folder cannot be used. Enter the full path of a folder that exists.' },
   server: { label: 'Something went wrong. Try again.' },
-  down: { label: 'The program is not responding. Start it again.' },
+  down: { label: AWAY ? 'This needs the computer, which cannot be reached now.' : 'The program is not responding. Start it again.' },
+  away: { label: 'The computer cannot be reached.' },
+  refused: { label: 'The computer does not let this phone in.' },
 };
 export const errorText = (code) => (ERRORS[code] ?? ERRORS.server).label;
 
-/** `body` is sent as JSON, or as it is when it is a zip file. */
+/**
+ * `body` is sent as JSON, or as it is when it is a zip file. On the phone the lists are read from its own copy and changed there
+ * first (phone.js); only the rest needs the computer.
+ */
 export async function api(path, { method = 'GET', body } = {}) {
+  if (AWAY && LISTS.includes(path.split('/')[0])) return method === 'GET' ? list(path) : change(path, { method, body });
   const file = body instanceof Blob;
   let response;
   try {
@@ -38,7 +45,8 @@ export async function api(path, { method = 'GET', body } = {}) {
 
 /** Everything the pages need. The data is one person's diary on a local server, so it is simply loaded whole. */
 export const LISTS = ['tasks', 'habits', 'workouts', 'workout-plans', 'training-sessions', 'time-off', 'activities', 'body', 'focus', 'days', 'courses', 'exams', 'settings'];
-export const listQuery = (name) => ({ queryKey: [name], queryFn: () => api(name), staleTime: 60_000 });
+/** Fetched again every minute, because the phone may have changed something; the phone itself is told by phone.js. */
+export const listQuery = (name) => ({ queryKey: [name], queryFn: () => api(name), ...(AWAY ? { staleTime: Infinity } : { staleTime: 30_000, refetchInterval: 60_000 }) });
 
 const NONE = [];
 export const useList = (name) => useQuery(listQuery(name)).data ?? NONE;
@@ -95,6 +103,9 @@ export function useRemove(name) {
     onError,
   });
 }
+
+/** Ticks a habit on a day, or takes the tick back. */
+export const useToggleHabit = () => useAction(({ habit, day }) => api(`habits/${habit.id}/days/${day}`, { method: habit.days.includes(day) ? 'DELETE' : 'PUT' }), ['habits']);
 
 /** Any other call; `refresh` names the lists it changes. */
 export function useAction(run, refresh = []) {

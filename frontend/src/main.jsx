@@ -7,8 +7,19 @@ import '@fontsource-variable/nunito/wght.css';
 import './index.css';
 import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import { LISTS } from './lib/api';
+import { AWAY, onLists, startSync } from './lib/phone';
+import { keepPages } from './lib/shell';
 
-const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+// Neither the program on this computer nor the copy on the phone needs the internet, so nothing waits for it.
+const client = new QueryClient({ defaultOptions: { queries: { retry: AWAY ? 0 : 1, networkMode: 'always' }, mutations: { networkMode: 'always' } } });
+
+if (AWAY) {
+  document.documentElement.classList.add('away');
+  onLists((lists) => LISTS.forEach((name) => client.setQueryData([name], lists[name])));
+  startSync();
+  keepPages();
+}
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

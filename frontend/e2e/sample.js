@@ -71,7 +71,7 @@ export async function fill(api) {
     all('focus', [1, 2].map((n) => ({ finishedAt: `${day(n)}T15:00:00`, minutes: 50, taskTitle: 'Studying' }))),
     Promise.all([['Stretching', 7], ['Read for 20 min', 5]].map(async ([name, weeklyTarget], k) => {
       const { id } = await api('habits', { name, weeklyTarget });
-      for (let i = 0; i < 14; i++) if ((i + k) % 3) await api(`habits/${id}/days/${day(2 - i)}`, undefined, 'POST');
+      for (let i = 0; i < 14; i++) if ((i + k) % 3) await api(`habits/${id}/days/${day(2 - i)}`, undefined, 'PUT');
     })),
     Promise.all([1, 2, 3, 4, 5, 6].map((n) => api(`days/${day(n - 7)}`, { mood: (n % 5) + 1, note: '' }, 'PUT'))),
   ]);

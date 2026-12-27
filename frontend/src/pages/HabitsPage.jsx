@@ -3,7 +3,7 @@ import { Check, Flame, Plus, Target } from 'lucide-react';
 import { Chart } from '../components/charts';
 import { HabitForm } from '../components/forms';
 import { Button, Empty, Modal, PageHead, Panel, RowActions } from '../components/ui';
-import { api, useAction, useList, useRemove } from '../lib/api';
+import { useList, useRemove, useToggleHabit } from '../lib/api';
 import { formatDay, lastDays, lastWeeks, today, weekDays, weekStart } from '../lib/dates';
 import { dayStreak, weekStreak } from '../lib/fitness';
 import { fmt, sum } from '../lib/format';
@@ -14,7 +14,7 @@ import { useSize } from '../lib/useSize';
 export default function HabitsPage() {
   const habits = useList('habits');
   const remove = useRemove('habits');
-  const toggle = useAction(({ habit, day }) => api(`habits/${habit.id}/days/${day}`, { method: 'POST' }), ['habits']);
+  const toggle = useToggleHabit();
   const [editing, setEditing] = useState(null);
   // As many days of history as fit next to the names and the figures.
   const [ref, { width, rem }] = useSize();

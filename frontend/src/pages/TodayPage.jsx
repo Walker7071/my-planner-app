@@ -25,15 +25,17 @@ import { timeOffOn } from '../lib/training';
 import { byUrgency, dayOfTask, isLate } from '../lib/tasks';
 import { toast } from '../lib/toast';
 import { useDiscard } from '../lib/useDiscard';
+import { useSwipe } from '../lib/useSwipe';
 import { useWeekPlan } from '../lib/useTraining';
 
 export default function TodayPage() {
   const [params, setParams] = useSearchParams();
   const day = /^\d{4}-\d\d-\d\d$/.test(params.get('day')) ? params.get('day') : today();
   const show = (d) => setParams(d === today() ? {} : { day: d }, { replace: true });
+  const swipe = useSwipe((n) => show(addDays(day, n)));
 
   return (
-    <div className="page fit">
+    <div className="page fit" {...swipe}>
       <div className="hero"><DaySky day={day} onPick={show} /><DayRings day={day} /></div>
       <div className="day-panels grow">
         <DayPlan day={day} />
@@ -147,21 +149,28 @@ const FACES = { 1: Angry, 2: Frown, 3: Meh, 4: Smile, 5: Laugh };
 function DayNote({ day }) {
   const log = useList('days').find((d) => d.date === day) ?? {};
   const save = useAction((changes) => api(`days/${day}`, { method: 'PUT', body: changes }), ['days']);
-  const [note, setNote] = useState(log.note ?? '');
+  const saved = log.note ?? '';
+  const [note, setNote] = useState(saved);
+  // A note written on the other device appears here, unless something is being written.
+  const [known, setKnown] = useState(saved);
+  if (saved !== known) {
+    setKnown(saved);
+    if (note === known) setNote(saved);
+  }
   return (
     <Panel title="How was your day?" icon={Heart} tone="red">
       <div className="moods" role="group" aria-label="Mood">
         {MOODS.map(({ id, label, tone }) => {
           const Face = FACES[id];
           return (
-            <button key={id} type="button" data-tone={tone} aria-pressed={log.mood === id} onClick={() => save.mutate({ mood: log.mood === id ? 0 : id, note })}>
+            <button key={id} type="button" data-tone={tone} aria-pressed={log.mood === id} onClick={() => save.mutate({ mood: log.mood === id ? 0 : id, ...(note !== saved && { note }) })}>
               <span className="face"><Face aria-hidden="true" /></span><span>{label}</span>
             </button>
           );
         })}
       </div>
       <textarea rows={2} maxLength={4000} aria-label="Note of the day" placeholder="A few words about the day" value={note}
-        onChange={(e) => setNote(e.target.value)} onBlur={() => note !== (log.note ?? '') && save.mutate({ note })} />
+        onChange={(e) => setNote(e.target.value)} onBlur={() => note !== saved && save.mutate({ note })} />
     </Panel>
   );
 }
