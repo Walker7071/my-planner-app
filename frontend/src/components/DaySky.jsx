@@ -50,7 +50,8 @@ export default function DaySky({ day, onPick }) {
           const Icon = MODULES[e.module].icon;
           return (
             <li key={e.key}><span className="tile" data-tone={MODULES[e.module].tone}><Icon aria-hidden="true" /></span>
-              <time>{hourOf(e.from)}</time><b>{e.title}</b><small>{[e.detail, when(e)].filter(Boolean).join(', ')}</small></li>
+              <time>{hourOf(e.from)}</time>
+              <span className="next-text"><span><b>{e.title}</b>{when(e) && <small className="when">{when(e)}</small>}</span>{e.detail && <small>{e.detail}</small>}</span></li>
           );
         })}
       </ol>

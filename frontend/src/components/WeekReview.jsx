@@ -4,7 +4,7 @@ import { ArrowRight, CalendarCheck, Check, Flame, Heart, Timer, Trophy } from 'l
 import { useList } from '../lib/api';
 import { MOODS, TIME_OFF } from '../lib/catalog';
 import { formatDay, timeOf, today, weekStart, addDays } from '../lib/dates';
-import { setText } from '../lib/fitness';
+import { bestText } from '../lib/fitness';
 import { fmt, hours, round, signed } from '../lib/format';
 import { ACTIVITY_ICONS, MODULES, activityTone } from '../lib/modules';
 import { weekAhead, weekFigures, weekRecords } from '../lib/review';
@@ -55,12 +55,15 @@ export default function WeekReview({ monday }) {
             {!lifts.length && !distances.length && <Empty>No new records in this week.</Empty>}
             <ul className="rows">
               {distances.map((d) => <li key={d.type} className="line"><Tile icon={ACTIVITY_ICONS[d.type]} tone={activityTone(d.type)} /><span><b>Longest {{ RUN: 'run', BIKE: 'ride', WALK: 'walk', SWIM: 'swim' }[d.type]}</b><small>before: {fmt(d.before, 1)} km</small></span><span className="line-end">{fmt(d.km, 1)} km</span></li>)}
-              {lifts.map((r) => <li key={r.exercise} className="line"><Tile icon={MODULES.gym.icon} tone="orange" /><span><b>{r.exercise}</b><small>before: {setText(r.before)}</small></span><span className="line-end">{setText(r)}</span></li>)}
+              {lifts.map((r) => <li key={r.exercise} className="line"><Tile icon={MODULES.gym.icon} tone="orange" /><span><b>{r.exercise}</b><small>before: {bestText(r.before)}</small></span><span className="line-end">{bestText(r)}</span></li>)}
             </ul>
           </Panel>
           {week.moods.some((m) => m.mood) && (
             <Panel title="How the days were" icon={Heart} tone="red">
-              <ol className="mood-week">{week.moods.map((m) => <li key={m.day} style={{ '--level': m.mood ?? 0 }} title={MOODS.find((x) => x.id === m.mood)?.label ?? 'Not written down'}><i /><small>{formatDay(m.day, DAY)}</small></li>)}</ol>
+              <ol className="mood-week">{week.moods.map(({ day, mood }) => {
+                const { label = 'Not written down', tone } = MOODS.find((x) => x.id === mood) ?? {};
+                return <li key={day} data-tone={tone} style={{ '--level': mood ?? 0 }} title={label}><i /><small>{formatDay(day, DAY)}<span className="sr-only">: {label}</span></small></li>;
+              })}</ol>
             </Panel>
           )}
         </div>

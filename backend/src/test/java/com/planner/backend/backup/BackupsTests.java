@@ -3,6 +3,8 @@ package com.planner.backend.backup;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -11,7 +13,9 @@ import java.sql.DriverManager;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +35,8 @@ class BackupsTests {
     @Autowired
     Backups backups;
     @Autowired
+    Restore restore;
+    @Autowired
     JdbcTemplate jdbc;
 
     private static Path newFolder() {
@@ -44,7 +50,7 @@ class BackupsTests {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         registry.add("planner.data-dir", DATA::toString);
-        registry.add("spring.datasource.url", () -> "jdbc:h2:file:" + DATA.resolve("planner"));
+        registry.add("spring.datasource.url", () -> "jdbc:h2:file:" + DATA.resolve("planner") + ";DB_CLOSE_DELAY=-1"); // as in the program
     }
 
     private static List<String> filesIn(Path folder) throws IOException {
@@ -85,6 +91,51 @@ class BackupsTests {
         assertThat(backups.status().newest()).isEqualTo(LocalDate.now());
         assertThat(backups.useSecondFolder(" ").error()).isNull();
         assertThat(backups.status().secondFolder()).isNull();
+    }
+
+    @Test
+    void aCopyIsCheckedLaidReadyAndTakenOver(@TempDir Path other) throws Exception {
+        jdbc.update("merge into \"settings\" (\"name\", \"value\") values ('height', '181')");
+        backups.makeNow();
+        Path copy = backups.find(backups.copies().getFirst().file());
+        assertThat(backups.find("../planner.mv.db")).isNull();
+        try (var zip = Files.newInputStream(copy)) {
+            restore.prepare(zip);
+        }
+        backups.beforeRestore();
+        List<Backups.Copy> before = backups.copies().stream().filter(Backups.Copy::beforeRestore).toList();
+        assertThat(before).hasSize(1);
+        assertThat(backups.status().count()).isEqualTo(1);
+        Files.delete(backups.find(before.getFirst().file()));
+
+        // In a folder of its own, because the database of this test is open.
+        Path ready = Files.createDirectory(other.resolve("restore"));
+        Files.move(DATA.resolve("restore/planner.mv.db"), ready.resolve("planner.mv.db"));
+        Files.writeString(other.resolve("planner.mv.db"), "the previous data");
+        Restore.takeOver(other);
+        try (var db = DriverManager.getConnection("jdbc:h2:file:" + other.resolve("planner") + ";IFEXISTS=TRUE", "sa", "password");
+                var rows = db.createStatement().executeQuery("select \"value\" from \"settings\" where \"name\" = 'height'")) {
+            assertThat(rows.next()).isTrue();
+        }
+        Restore.undo(other);
+        assertThat(Files.readString(other.resolve("planner.mv.db"))).isEqualTo("the previous data");
+        assertThat(ready).doesNotExist();
+        Restore.takeOver(other); // nothing is ready any more
+        assertThat(Files.readString(other.resolve("planner.mv.db"))).isEqualTo("the previous data");
+    }
+
+    @Test
+    void otherFilesAreRefusedAndLeaveNothingBehind(@TempDir Path other) throws Exception {
+        for (String name : List.of("photo.jpg", "planner.mv.db")) {
+            var bytes = new ByteArrayOutputStream();
+            try (var zip = new ZipOutputStream(bytes)) {
+                zip.putNextEntry(new ZipEntry(name));
+                zip.write("not a database".getBytes());
+            }
+            assertThatThrownBy(() -> restore.prepare(new ByteArrayInputStream(bytes.toByteArray()))).isInstanceOf(Restore.NotABackupException.class);
+        }
+        assertThatThrownBy(() -> restore.prepare(new ByteArrayInputStream("text".getBytes()))).isInstanceOf(Restore.NotABackupException.class);
+        assertThat(filesIn(DATA.resolve("restore"))).isEmpty();
     }
 
     @Test

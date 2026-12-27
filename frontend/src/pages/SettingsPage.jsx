@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { CircleAlert, CircleCheck, Contrast, Database, Download, Power, Save, RefreshCw, Target, Zap } from 'lucide-react';
-import { Button, Field, FormActions, NumberField, PageHead, Panel } from '../components/ui';
+import { Bell, CircleAlert, CircleCheck, Contrast, Database, Download, Power, RefreshCw, RotateCcw, Save, Target, Zap } from 'lucide-react';
+import RestoreCopy from '../components/RestoreCopy';
+import { Button, Field, FormActions, NumberField, PageHead, Panel, Select, Switch } from '../components/ui';
 import { api, errorText, useAction, useSettings } from '../lib/api';
 import { formatPast, today } from '../lib/dates';
 import { num } from '../lib/format';
+import { LEADS, REMINDERS } from '../lib/reminders';
 import { setTheme, useTheme } from '../lib/theme';
 import { toast } from '../lib/toast';
 import { useFields } from '../lib/useFields';
@@ -14,7 +16,7 @@ export default function SettingsPage() {
   return (
     <div className="page">
       <PageHead title="Settings" />
-      <div className="thirds settings"><div className="stack"><Goals /><Program /></div><Strava /><div className="stack"><Appearance /><Backups /></div></div>
+      <div className="thirds settings"><div className="stack"><Goals /><Program /></div><div className="stack"><Reminders /><Strava /></div><div className="stack"><Appearance /><Backups /></div></div>
     </div>
   );
 }
@@ -39,6 +41,27 @@ function Goals() {
         <NumberField label="Gym workouts per week" {...field('weekGymGoal')} />
         <FormActions busy={save.isPending} label="Save goals" />
       </form>
+    </Panel>
+  );
+}
+
+const useProgram = () => useQuery({ queryKey: ['program'], queryFn: () => api('program') }).data;
+
+const REMIND = [['remindClasses', 'Classes'], ['remindTraining', 'Training'], ['remindExams', 'Exams'], ['remindTasks', 'Tasks with an hour']];
+
+function Reminders() {
+  const program = useProgram();
+  const saved = useSettings();
+  const save = useAction((values) => api('settings', { method: 'PUT', body: values }), ['settings']);
+  const test = useAction(() => api('reminders/test', { method: 'POST' }));
+  return (
+    <Panel title="Reminders" icon={Bell} tone="red">
+      <div className="form">
+        {REMIND.map(([key, label]) => <Select key={key} label={label} options={LEADS} value={saved[key] ?? REMINDERS[key]} onChange={(e) => save.mutate({ [key]: e.target.value })} />)}
+      </div>
+      <p className="muted small">Windows shows them while the program runs, also with its window closed. Classes in a row are announced once, and exams also the evening before.</p>
+      {program?.notifications === false && <p className="sync-state"><CircleAlert aria-hidden="true" />They cannot be shown here: this works in the Windows program.</p>}
+      {program?.notifications && <div className="button-row"><Button disabled={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: () => toast('It appears in the corner of the screen. If not, look at “Do not disturb” in Windows.') })}><Bell />Show a test one</Button></div>}
     </Panel>
   );
 }
@@ -132,16 +155,33 @@ function Backups() {
   return <BackupPanel key={status.secondFolder ?? ''} status={status} onStatus={(next) => client.setQueryData(['backups'], next)} />;
 }
 
+const RESTORING = {
+  waiting: { title: 'Restoring…', text: 'The program starts again with the data of the copy. It takes a few seconds.' },
+  back: { title: 'The copy could not be opened', text: 'Nothing has changed: your data is as it was before.' },
+  lost: { title: 'The program did not come back', text: 'Start My Planner again. Your data is safe.' },
+};
+
 function BackupPanel({ status, onStatus }) {
   const { newest, count, error, folder } = status;
   const now = useAction(() => api('backups', { method: 'POST' }));
   const choose = useAction((path) => api('backups', { method: 'PUT', body: { folder: path } }));
   const [second, setSecond] = useState(status.secondFolder ?? '');
+  const [choosing, setChoosing] = useState(false);
+  const [restoring, setRestoring] = useState(null); // a key of RESTORING
   const done = (message) => ({ onSuccess: (next) => { onStatus(next); toast(next.error ? FAILED[next.error] : message, { error: Boolean(next.error) }); } });
   const submit = (e) => {
     e.preventDefault();
     choose.mutate(second.trim(), done(second.trim() ? 'Backups go to this folder as well' : 'Only one copy from now on'));
   };
+  if (restoring) {
+    return (
+      <div className="boot over" role="status">
+        <h1>{RESTORING[restoring].title}</h1>
+        <p>{RESTORING[restoring].text}</p>
+        {restoring === 'back' && <Button primary onClick={() => window.location.assign('/')}>Go on</Button>}
+      </div>
+    );
+  }
   return (
     <Panel title="Backups" icon={Save} tone="green">
       <p className="sync-state">{error ? <CircleAlert aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
@@ -154,19 +194,26 @@ function BackupPanel({ status, onStatus }) {
       <div className="button-row">
         <Button disabled={now.isPending} onClick={() => now.mutate(undefined, done('Backup made'))}><Save />Back up now</Button>
         <a className="btn" href="/api/backup" download><Download aria-hidden="true" />Download</a>
+        <Button onClick={() => setChoosing(true)}><RotateCcw />Restore…</Button>
       </div>
+      {choosing && <RestoreCopy onClose={() => setChoosing(false)} onBusy={setRestoring} />}
     </Panel>
   );
 }
 
 function Program() {
   const [off, setOff] = useState(false);
+  const autostart = useProgram()?.autostart ?? null;
+  const change = useAction((on) => api('program', { method: 'PUT', body: { autostart: on } }), ['program']);
   const shutdown = useAction(() => api('shutdown', { method: 'POST' }));
   if (off) {
     return <div className="boot over"><h1>The program is off</h1><p>You can close this window.</p></div>;
   }
   return (
     <Panel title="Program" icon={Database} tone="mint">
+      {autostart !== null && (
+        <Switch label="Start with Windows" hint="Without a window: reminders and backups work, and the planner opens at once." checked={change.isPending ? change.variables : autostart} disabled={change.isPending} onChange={(e) => change.mutate(e.target.checked)} />
+      )}
       <p className="muted">Everything is stored only on this computer, in the .my-planner folder of your user directory.</p>
       <div className="button-row">
         <Button onClick={() => shutdown.mutate(undefined, { onSuccess: () => { setOff(true); window.close(); } })}><Power />Turn the program off</Button>

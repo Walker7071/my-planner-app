@@ -6,7 +6,7 @@ import { defineConfig } from 'eslint/config'
 
 export default defineConfig([
   {
-    files: ['**/*.{js,jsx}'],
+    files: ['src/**/*.{js,jsx}'],
     extends: [
       js.configs.recommended,
       reactHooks.configs.flat.recommended,
@@ -18,7 +18,13 @@ export default defineConfig([
     },
   },
   {
-    files: ['**/*.test.js'],
+    files: ['src/**/*.test.js'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // The browser tests run in Node, and parts of them in the page.
+    files: ['*.config.js', 'e2e/**/*.js'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 ])

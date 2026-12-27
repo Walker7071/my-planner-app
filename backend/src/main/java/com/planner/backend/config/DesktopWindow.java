@@ -18,9 +18,10 @@ public final class DesktopWindow {
     private DesktopWindow() {
     }
 
-    public static void open(int port) {
+    /** {@code page} is the path of the page to show, with its parameters. */
+    public static void open(int port, String page) {
         // The version in the address keeps the browser from showing a stored page of an earlier version.
-        String url = "http://127.0.0.1:" + port + "/?v=" + RunningPlanner.ownVersion();
+        String url = "http://127.0.0.1:" + port + page + (page.contains("?") ? "&v=" : "?v=") + RunningPlanner.ownVersion();
         List<String> command = findBrowser()
                 .map(browser -> List.of(browser, "--app=" + url, "--user-data-dir=" + RunningPlanner.dataDir().resolve("window"), "--lang=en-GB",
                         "--no-first-run", "--no-default-browser-check", "--start-maximized"))

@@ -6,6 +6,7 @@ import '@fontsource-variable/inter/opsz.css';
 import '@fontsource-variable/nunito/wght.css';
 import './index.css';
 import App from './App.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 
@@ -13,7 +14,7 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <BrowserRouter>
-        <App />
+        <ErrorBoundary whole><App /></ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

@@ -4,6 +4,8 @@
 
 A personal planner that keeps tasks, studies, training and body weight in one place. It runs on your own computer, needs no account or login, and can import workouts from Strava.
 
+**[Download for Windows](https://github.com/Walker7071/my-planner-app/releases/latest)** · [how to install it](#install-on-windows)
+
 ![The Today page: the time of day with the next events, goal rings, the day hour by hour, and tasks, training, exams, habits and weight beside it](screenshots/today.png)
 
 | Weight | Statistics |
@@ -22,13 +24,17 @@ The screenshots show example data.
 
 ## What it does
 
+![The search window over the Today page: "Dentist on Friday 15:30 for 45 min !" is read as an important task on Friday at 15:30 for 45 minutes](screenshots/add.png)
+
+- **Quick adding and search:** Ctrl+K on any page. Type `Buy groceries tomorrow 17:00`, `exam Databases 9 Jan 9:00` or `81.4 kg` and press Enter, or a few letters to find a task, a subject, a workout or a page.
+- **Reminders:** Windows notifications before classes, training, exams and tasks with an hour, and the evening before an exam. They also come when the window is closed. How long before is up to you.
 - **Today:** a clock with what comes next, rings that fill up with your goals, the day hour by hour, and everything else about it beside. The arrows go one day back or forward.
 - **Calendar:** a week with hours or a whole month. Drag a task, a planned workout or an exam to another hour or day, or to the strip on top when the hour does not matter; pull the lower edge of a task or a workout to make it longer. The cross on an entry takes it off that day. Whatever repeats, such as a workout, a class or a daily task, changes that one time only, and every change can be undone.
 - **Clashes:** when a workout meets a class or an exam, or leaves no time to get there, the calendar says so and offers the nearest free hour at a press. The Training page looks four weeks ahead.
 - **Tasks:** list or board, priorities, categories, repeating tasks.
 - **Studies:** timetable with odd and even weeks or imported from a CSV file, exams with a countdown, grades, averages weighted by ECTS, absences.
 - **Focus and habits:** a work and break timer, habits with streaks.
-- **Training:** your week of gym sessions and runs, repeated in the calendar and on Today. It ticks itself off when you save a workout or a run arrives from Strava, also a day late. Gym plans have sets, rep ranges, tempo, reps in reserve and rest; workouts are logged set by set, and the progress view shows records, estimated one-rep max and sets per muscle group.
+- **Training:** your week of gym sessions and runs, repeated in the calendar and on Today. It ticks itself off when you save a workout or a run arrives from Strava, also a day late. Gym plans have sets, rep ranges, tempo, reps in reserve and rest; workouts are logged set by set, exercises such as the plank in seconds, and the progress view shows records, estimated one-rep max and sets per muscle group.
 - **Weights and rest:** the weight for today is filled in from your last sets and the rep range of the plan: more once every set reached the top of the range, less when none reached the bottom. After each set a timer counts the rest the plan asks for.
 - **Time off:** a holiday, an illness or exam weeks. Workouts planned for those days are skipped without counting as missed, or moved to free days of the same week.
 - **Running:** weekly distance, pace, best times and race predictions.
@@ -39,16 +45,15 @@ There is a black and a white theme, and every area has its own colour, the same 
 
 ## Install on Windows
 
-You need [Node.js](https://nodejs.org/) 22 or newer and a JDK 21 to build the program. The finished program needs neither. In PowerShell, from the project folder:
+1. Download the zip file from the [latest release](https://github.com/Walker7071/my-planner-app/releases/latest) and unpack it wherever you like. There is nothing else to install.
+2. Start `My Planner.exe` in the unpacked folder.
+3. The program is not signed, so Windows may say that it protected your PC. Choose **More info → Run anyway**.
 
-```powershell
-$env:JAVA_HOME = "C:\path\to\jdk-21"
-powershell -ExecutionPolicy Bypass -File .\build-app.ps1
-```
+The app opens in its own window if Chrome or Edge is installed, otherwise in your default browser.
 
-Then start `dist\My Planner\My Planner.exe`. The folder can be moved anywhere. The app opens in its own window if Chrome or Edge is installed, otherwise in your default browser.
+Closing the window leaves the program running in the background, so it can remind you and import workouts. Its icon beside the clock opens the window again or turns the program off. **Settings → Start with Windows** starts it quietly when you sign in.
 
-Closing the window leaves the program running in the background, so it can keep importing data. To stop it, choose **Settings → Turn the program off**. When you start a newer version, it turns the older one off and takes over its data.
+To update, unpack the newer version and start it: it turns the older one off and takes over its data.
 
 ## Strava
 
@@ -89,11 +94,13 @@ Everything is stored in the `.my-planner` folder in your user directory:
 | `integrations.properties` | Strava keys; not included in backups |
 | `window` | settings of the app window |
 
-The copies of the last two weeks stay, and one a month for a year. **Settings → Backups** makes one at once and can send every copy to a second folder as well, for example on another disk. To restore a copy, turn the program off and unpack the zip into `.my-planner`, replacing `planner.mv.db`.
+The copies of the last two weeks stay, and one a month for a year. **Settings → Backups** makes one at once and can send every copy to a second folder as well, for example on another disk. **Restore** brings back any of them, or a file from another place, and first copies what you have now, so that can be undone too.
 
 The server only accepts connections from the same computer, and only the Strava import uses the internet.
 
 ## Development
+
+You need [Node.js](https://nodejs.org/) 22 or newer and a JDK 21.
 
 ```bash
 cd backend && ./mvnw spring-boot:run     # API on http://127.0.0.1:8765
@@ -106,7 +113,21 @@ cd frontend && npm install && npm run dev # pages on http://localhost:5173
 | `npm test` | `frontend` | tests of the calculations |
 | `npm run lint` | `frontend` | ESLint |
 | `npm run build` | `frontend` | builds the pages into the backend, which then serves them itself |
+| `npm run e2e` | `frontend` | tests in Chrome on invented data, against the packaged server: run `npm run build` and `./mvnw package` first |
+
+All of these run on GitHub after every change.
+
+To build the Windows program, run this in PowerShell from the project folder. It ends up in `dist\My Planner`.
+
+```powershell
+$env:JAVA_HOME = "C:\path\to\jdk-21"
+powershell -ExecutionPolicy Bypass -File .\build-app.ps1
+```
 
 `PLANNER_PORT` changes the port and `PLANNER_DATA_DIR` the data folder.
 
 Built with React 19, Vite, React Router and TanStack Query on Spring Boot 4, Java 21 and H2.
+
+## License
+
+[MIT](LICENSE)

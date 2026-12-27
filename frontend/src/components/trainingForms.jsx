@@ -122,7 +122,7 @@ export function PlanForm({ plan, onDone }) {
         <datalist id="plan-exercises">{EXERCISES.map((e) => <option key={e.label} value={e.label} />)}</datalist>
         <Button quiet onClick={() => setItems([...items, { ...EMPTY_ITEM, ...items.at(-1), exercise: '' }])}><Plus />Add exercise</Button>
       </div>
-      <p className="wide muted small">Tempo is seconds down, at the bottom, up and at the top. RIR is how many reps you leave in reserve. Rest is in minutes.</p>
+      <p className="wide muted small">Tempo is seconds down, at the bottom, up and at the top. RIR is how many reps you leave in reserve. Rest is in minutes. For a plank and other holds write a time instead of reps: 30-45 s.</p>
       <FormActions onCancel={onDone} busy={save.isPending} />
     </form>
   );

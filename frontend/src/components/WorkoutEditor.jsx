@@ -3,15 +3,16 @@ import { Equal, Hourglass, Plus, TrendingDown, TrendingUp, X } from 'lucide-reac
 import { useList, useSave } from '../lib/api';
 import { EXERCISES } from '../lib/catalog';
 import { today } from '../lib/dates';
-import { setText, volume } from '../lib/fitness';
+import { parseHold, setText, volume } from '../lib/fitness';
 import { fmt, num } from '../lib/format';
-import { lastSets, nextWeight } from '../lib/progress';
+import { goalText, isHold, lastSets, nextHold, nextWeight } from '../lib/progress';
 import { startRest, stopRest } from '../lib/rest';
 import { toast } from '../lib/toast';
 import { clearDraft, saveDraft, toText } from '../lib/workoutDraft';
 import { Button, Field, IconButton, NumberField, Panel } from './ui';
 
 const REST_MIN = 2; // where the plan does not say
+const undone = (set) => !set.reps && !set.seconds;
 
 /** A session in progress is kept in the browser until saved, so closing the window does not lose it. */
 export default function WorkoutEditor({ initial, onDone }) {
@@ -36,28 +37,32 @@ export default function WorkoutEditor({ initial, onDone }) {
   const setExercise = (index, update) => change({ exercises: draft.exercises.map((e, i) => (i === index ? { ...e, ...update(e) } : e)) });
   // The sets still to be done take over a changed weight.
   const setWeight = (index, setIndex, weight) => setExercise(index, (e) => ({
-    sets: e.sets.map((s, i) => (i === setIndex || (i > setIndex && !s.reps && s.weight === e.sets[setIndex].weight) ? { ...s, weight } : s)),
+    sets: e.sets.map((s, i) => (i === setIndex || (i > setIndex && undone(s) && s.weight === e.sets[setIndex].weight) ? { ...s, weight } : s)),
   }));
-  const setReps = (index, setIndex, reps) => {
+  /** `result` is { reps } or { seconds }. */
+  const setResult = (index, setIndex, result) => {
     const { sets: mine, plan } = draft.exercises[index];
-    // A set that got its reps is over: time to rest, unless it was the last one.
-    const more = draft.exercises.some((e, i) => e.sets.some((s, j) => !s.reps && !(i === index && j === setIndex)));
-    if (live && resting && more && !mine[setIndex].reps && num(reps) > 0) startRest((plan?.restMin || REST_MIN) * 60);
-    setExercise(index, (e) => ({ sets: e.sets.map((s, i) => (i === setIndex ? { ...s, reps } : s)) }));
+    // A set that got its result is over: time to rest, unless it was the last one.
+    const more = draft.exercises.some((e, i) => e.sets.some((s, j) => undone(s) && !(i === index && j === setIndex)));
+    if (live && resting && more && undone(mine[setIndex]) && (num(result.reps) > 0 || parseHold(result.seconds))) startRest((plan?.restMin || REST_MIN) * 60);
+    setExercise(index, (e) => ({ sets: e.sets.map((s, i) => (i === setIndex ? { ...s, ...result } : s)) }));
   };
   const addExercise = (e) => {
     e.preventDefault();
     const exercise = adding.trim();
     if (!exercise) return;
-    change({ exercises: [...draft.exercises, { exercise, sets: previous.has(exercise) ? toText(previous.get(exercise)) : [{ weight: '', reps: '' }] }] });
+    change({ exercises: [...draft.exercises, { exercise, sets: previous.has(exercise) ? toText(previous.get(exercise)) : [{ weight: '', reps: '', seconds: '' }] }] });
     setAdding('');
   };
 
-  // Sets without repetitions were planned but not done.
-  const sets = draft.exercises.flatMap((e) => e.sets.map((s) => ({ exercise: e.exercise, weight: num(s.weight) ?? 0, reps: num(s.reps) ?? 0 }))).filter((s) => s.reps > 0);
+  const holds = draft.exercises.map((e) => isHold(e.exercise, e.plan?.reps, [...(previous.get(e.exercise) ?? []), ...e.sets]));
+  // Sets without a result were planned but not done.
+  const sets = draft.exercises
+    .flatMap((e, i) => e.sets.map((s) => (holds[i] ? { exercise: e.exercise, weight: 0, reps: 0, seconds: parseHold(s.seconds) } : { exercise: e.exercise, weight: num(s.weight) ?? 0, reps: num(s.reps) ?? 0 })))
+    .filter((s) => s.reps > 0 || s.seconds > 0);
 
   const finish = () => {
-    if (!sets.length) return toast('Enter the reps for at least one set.', { error: true });
+    if (!sets.length) return toast('Enter the reps or seconds of at least one set.', { error: true });
     const elapsed = draft.startedAt ? Math.round((Date.now() - draft.startedAt) / 60000) : 0;
     const durationMin = num(draft.durationMin) ?? (elapsed >= 5 && elapsed <= 300 ? elapsed : null);
     return save.mutate(
@@ -80,16 +85,22 @@ export default function WorkoutEditor({ initial, onDone }) {
             <div className="panel-head"><h3>{e.exercise}</h3><IconButton icon={X} label={`Delete: ${e.exercise}`} onClick={() => change({ exercises: draft.exercises.filter((_, x) => x !== i) })} /></div>
             {e.goal && <p className="exercise-goal">{e.goal}</p>}
             <p className="muted">{previous.has(e.exercise) ? `Last time: ${previous.get(e.exercise).map(setText).join(', ')}` : 'First time'}</p>
-            {e.plan && <Advice next={nextWeight(previous.get(e.exercise), e.plan)} />}
+            {e.plan && <Advice next={(holds[i] ? nextHold : nextWeight)(previous.get(e.exercise), e.plan)} />}
             {e.sets.map((s, j) => (
-              <div key={j} className="set">
+              <div key={j} className={holds[i] ? 'set hold' : 'set'}>
                 <span>{j + 1}</span>
-                <label><input inputMode="decimal" aria-label={`Weight, set ${j + 1}`} value={s.weight} onChange={(ev) => setWeight(i, j, ev.target.value)} /> kg</label>
-                <label><input inputMode="numeric" aria-label={`Reps, set ${j + 1}`} placeholder={s.target} value={s.reps} onChange={(ev) => setReps(i, j, ev.target.value)} /> reps</label>
+                {holds[i] ? (
+                  <label><input inputMode="numeric" aria-label={`Seconds, set ${j + 1}`} title="Seconds, or minutes as 1:30" maxLength={5} placeholder={goalText(s.target, true)} value={s.seconds ?? ''} onChange={(ev) => setResult(i, j, { seconds: ev.target.value })} /> seconds</label>
+                ) : (
+                  <>
+                    <label><input inputMode="decimal" aria-label={`Weight, set ${j + 1}`} value={s.weight} onChange={(ev) => setWeight(i, j, ev.target.value)} /> kg</label>
+                    <label><input inputMode="numeric" aria-label={`Reps, set ${j + 1}`} placeholder={s.target} value={s.reps} onChange={(ev) => setResult(i, j, { reps: ev.target.value })} /> reps</label>
+                  </>
+                )}
                 <IconButton icon={X} label={`Delete set ${j + 1}`} onClick={() => setExercise(i, (x) => ({ sets: x.sets.filter((_, k) => k !== j) }))} />
               </div>
             ))}
-            <Button quiet onClick={() => setExercise(i, (x) => ({ sets: [...x.sets, { weight: '', reps: '', ...x.sets.at(-1) }] }))}><Plus />Add set</Button>
+            <Button quiet onClick={() => setExercise(i, (x) => ({ sets: [...x.sets, { weight: '', reps: '', seconds: '', ...x.sets.at(-1) }] }))}><Plus />Add set</Button>
           </section>
         ))}
         <form className="exercise add" onSubmit={addExercise}>

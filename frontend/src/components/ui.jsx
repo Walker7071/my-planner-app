@@ -98,7 +98,13 @@ export function Select({ options, ...props }) {
   return <Field as="select" {...props}>{options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</Field>;
 }
 
-export function Modal({ title, onClose, children, wide }) {
+/** On or off, at once and without a save button. */
+export const Switch = ({ label, hint, ...props }) => (
+  <label className="switch"><span>{label}{hint && <small>{hint}</small>}</span><input type="checkbox" role="switch" {...props} /></label>
+);
+
+/** `bare` leaves out the line with the title and the cross; Escape and a press beside it still close it. */
+export function Modal({ title, onClose, children, wide, bare }) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -113,13 +119,13 @@ export function Modal({ title, onClose, children, wide }) {
   return (
     <dialog
       ref={ref}
-      className={wide ? 'modal wide' : 'modal'}
+      className={`modal${wide ? ' wide' : ''}${bare ? ' bare' : ''}`}
       aria-label={title}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}
     >
       <div className="modal-body">
-        <div className="panel-head"><h2>{title}</h2><IconButton icon={X} label="Close" onClick={onClose} /></div>
+        {!bare && <div className="panel-head"><h2>{title}</h2><IconButton icon={X} label="Close" onClick={onClose} /></div>}
         {children}
       </div>
     </dialog>

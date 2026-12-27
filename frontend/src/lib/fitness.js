@@ -1,35 +1,50 @@
 import { addDays, daysBetween, weekStart } from './dates.js';
-import { fmt } from './format.js';
+import { HOLDS } from './catalog.js';
+import { clock, fmt } from './format.js';
 
 /** Estimated one-rep max (Epley). */
 export const oneRepMax = (weight, reps) => (reps < 1 ? 0 : reps === 1 ? weight : weight * (1 + reps / 30));
 
 export const volume = (sets) => sets.reduce((total, s) => total + s.weight * s.reps, 0);
 
+/** Fewer than this of an exercise that is held are repetitions of it, not seconds. */
+export const SHORTEST_HOLD = 15;
+/**
+ * How long a set was held, or 0 when it was counted in reps. Before there were seconds, a plank was written down as reps.
+ */
+export const holdOf = ({ exercise, weight, reps, seconds }) => seconds || (HOLDS.has(exercise) && !weight && reps >= SHORTEST_HOLD ? reps : 0);
+
 /** Consecutive sets of one exercise belong together: [a, a, b] -> [{exercise: a, sets: 2}, {exercise: b, sets: 1}] */
 export const groupSets = (sets) => {
   const groups = [];
-  for (const { exercise, weight, reps } of sets) {
+  for (const set of sets) {
+    const { exercise, weight, reps } = set;
+    const seconds = holdOf(set);
     if (groups.at(-1)?.exercise !== exercise) groups.push({ exercise, sets: [] });
-    groups.at(-1).sets.push({ weight, reps });
+    groups.at(-1).sets.push(seconds ? { weight, reps: 0, seconds } : { weight, reps });
   }
   return groups;
 };
 
-/** Best set of every exercise, judged by estimated 1RM (by reps for bodyweight), strongest first. */
+/** Best set of every exercise, judged by estimated 1RM (by seconds or reps without a weight), strongest first. */
 export const records = (workouts) => {
   const best = new Map();
   for (const w of workouts) {
     for (const s of w.sets) {
-      const max = oneRepMax(s.weight, s.reps);
-      const old = best.get(s.exercise);
-      if (!old || max > old.max || (max === old.max && s.reps > old.reps)) {
-        best.set(s.exercise, { exercise: s.exercise, weight: s.weight, reps: s.reps, max, date: w.date });
-      }
+      const seconds = holdOf(s);
+      const mine = { exercise: s.exercise, weight: s.weight, reps: seconds ? 0 : s.reps, seconds, max: seconds ? 0 : oneRepMax(s.weight, s.reps), date: w.date };
+      if (gain(mine, best.get(s.exercise)) > 1) best.set(s.exercise, mine);
     }
   }
   return [...best.values()].sort((a, b) => b.max - a.max);
 };
+
+/** How many times better one record is than another of the same exercise. */
+export function gain(a, b) {
+  if (!b) return Infinity;
+  const key = ['max', 'seconds', 'reps'].find((k) => a[k] || b[k]);
+  return key ? a[key] / b[key] : 1;
+}
 
 export const RACES = [
   { km: 5, label: '5 km' },
@@ -132,5 +147,15 @@ export const weightByWeek = (metrics) => {
   return rows.map((r, i) => ({ ...r, change: i ? r.mean - rows[i - 1].mean : null })).reverse();
 };
 
-/** "62.5×9", or only the reps without a weight. */
-export const setText = (s) => (s.weight ? `${fmt(s.weight, 2)}×${s.reps}` : String(s.reps));
+/** 45 -> "45 s", 150 -> "2:30" */
+export const holdText = (seconds) => (seconds < 120 ? `${seconds} s` : clock(seconds));
+/** "45" or "1:30" -> seconds, or null. */
+export const parseHold = (text) => {
+  const [, m, s] = /^\s*(?:(\d{1,2}):)?(\d{1,4})\s*s?\s*$/.exec(text ?? '') ?? [];
+  return s && !(m && s > 59) ? Number(m ?? 0) * 60 + Number(s) || null : null;
+};
+
+/** "62.5×9", only the reps without a weight, or how long it was held. */
+export const setText = (s) => (s.seconds ? holdText(s.seconds) : s.weight ? `${fmt(s.weight, 2)}×${s.reps}` : String(s.reps));
+/** The same standing alone, where a mere number would say little. */
+export const bestText = (s) => (s.seconds || s.weight ? setText(s) : `${s.reps} reps`);

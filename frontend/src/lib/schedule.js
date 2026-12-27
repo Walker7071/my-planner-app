@@ -14,6 +14,8 @@ const label = (list, id) => list.find((x) => x.id === id)?.label;
 const pad = (n) => String(n).padStart(2, '0');
 /** 885 -> "14:45" */
 export const hourOf = (minutes) => `${pad(Math.floor(minutes / HOUR))}:${pad(Math.floor(minutes % HOUR))}`;
+/** The present minute of the day. */
+export const minuteNow = () => new Date().getHours() * HOUR + new Date().getMinutes();
 const at = (dateTime) => minutesOf(dateTime.slice(11, 16)) || null; // midnight means "no particular hour"
 const PART_START = { MORNING: 8 * HOUR, AFTERNOON: 14 * HOUR, EVENING: 18 * HOUR };
 
@@ -57,6 +59,39 @@ export function scheduleOf(day, { courses = [], exams = [], tasks = [], activiti
   workouts.filter((w) => w.date === day).forEach((w) =>
     add('workout', w, { key: `w${w.id}`, module: 'gym', type: 'STRENGTH', title: w.name, detail: '', from: null, length: w.durationMin ?? HOUR, finished: true }));
   return entries.sort((a, b) => (a.from ?? -1) - (b.from ?? -1) || a.to - b.to);
+}
+
+/** Things that begin closer together than this share the width; a later one lies over the earlier, whose name stays in sight above it. */
+const CLOSE = 30;
+const INDENT = 0.14;
+
+/**
+ * Where to draw the timed things of a day, given in order of `from`: `left` and `width` as shares of the column, `level` for what
+ * lies over what, and `clear`, the minutes before something else covers it.
+ */
+export function layered(slots) {
+  const groups = [];
+  for (const slot of slots) {
+    const meets = (other) => other.to > slot.from;
+    let group = groups.findLast((g) => g.slots.some((s) => meets(s) && slot.from - s.from < CLOSE));
+    if (!group) {
+      group = { slots: [], level: Math.max(-1, ...groups.filter((g) => g.slots.some(meets)).map((g) => g.level)) + 1 };
+      groups.push(group);
+    }
+    const taken = new Set(group.slots.filter(meets).map((s) => s.column));
+    let column = 0;
+    while (taken.has(column)) column++;
+    group.slots.push({ ...slot, column });
+  }
+  const placed = groups.flatMap(({ slots: mine, level }) => {
+    const start = Math.min(0.5, level * INDENT);
+    const width = (1 - start) / Math.max(...mine.map((s) => s.column + 1));
+    return mine.map((s) => ({ ...s, level, left: start + s.column * width, width }));
+  });
+  return placed.map((s) => {
+    const over = placed.filter((o) => o.level > s.level && o.from < s.to && o.to > s.from && o.left < s.left + s.width);
+    return { ...s, clear: Math.min(s.to, ...over.map((o) => o.from)) - s.from };
+  });
 }
 
 /** What has a set hour and may still matter: for the clock on Today. */

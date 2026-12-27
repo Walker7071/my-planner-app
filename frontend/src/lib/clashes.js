@@ -1,5 +1,5 @@
 import { addDays, daysBetween, today as currentDay, weekDays, weekStart } from './dates.js';
-import { scheduleOf } from './schedule.js';
+import { minuteNow, scheduleOf } from './schedule.js';
 import { planWeek, timeOffOn } from './training.js';
 
 const HOUR = 60;
@@ -9,7 +9,6 @@ const LATEST = 22 * HOUR;
 const WAY = 30;
 const STEP = 15;
 
-const minuteNow = () => new Date().getHours() * HOUR + new Date().getMinutes();
 const fixed = (e) => ['class', 'exam', 'session'].includes(e.kind) && e.from !== null && !e.missed;
 
 /** A function that gives the schedule of any day, worked out once. `lists` are all the lists that scheduleOf and planWeek take. */

@@ -15,11 +15,12 @@ function useSubmit(name, onDone) {
   return { busy: save.isPending, send: (item) => save.mutate(item, { onSuccess: () => { toast('Saved'); onDone(); } }) };
 }
 
-export function TaskForm({ task, date, time = '', category = 'Other', onDone, removal }) {
+/** `preset` holds values for a new task, such as those read from a typed line. */
+export function TaskForm({ task, preset, date, time = '', category = 'Other', onDone, removal }) {
   const { busy, send } = useSubmit('tasks', onDone);
   const { values: v, field } = useFields({
-    title: '', description: '', category, priority: 'MEDIUM', repeat: 'NONE', ...task,
-    date: task ? task.dueDate?.slice(0, 10) : date ?? today(), time: task ? timeOf(task.dueDate) : time,
+    title: '', description: '', category, priority: 'MEDIUM', repeat: 'NONE', ...preset, ...task,
+    date: task ? task.dueDate?.slice(0, 10) : preset?.date ?? date ?? today(), time: task ? timeOf(task.dueDate) : preset?.time ?? time,
   });
   const dueDate = v.date ? `${v.date}T${v.time || '00:00'}:00` : null;
   const save = () => send({

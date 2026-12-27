@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, TriangleAlert, X } from 'lucide-react';
 import { formatDay, today } from '../lib/dates';
 import { ACTIVITY_ICONS, MODULES, activityTone } from '../lib/modules';
-import { DAY, discardLabel, hourOf } from '../lib/schedule';
-import { sideBySide } from '../lib/study';
+import { DAY, discardLabel, hourOf, layered } from '../lib/schedule';
 import { useNow } from '../lib/useNow';
 
 const STEP = 15; // minutes to which things snap
@@ -37,10 +36,11 @@ export default function HourGrid({ days, entries, selected, onPick, onOpen, onAd
   const start = first * 60;
   const share = (minutes) => `${(minutes / (DAY - start)) * 100}%`;
 
-  // In a low window the hours scroll; open at the present hour, not at dawn.
+  // In a low window the hours scroll; open at the present hour, not at dawn, and with the names of what is going on in sight.
   useEffect(() => {
     const { current: el } = box;
-    const minute = days.includes(today()) ? new Date().getHours() * 60 - 90 : 8 * 60;
+    const top = days.includes(today()) ? new Date().getHours() * 60 - 90 : 8 * 60;
+    const minute = Math.min(top, ...entries.filter((e) => e.from !== null && e.from < top && e.from > top - 120 && e.to > top).map((e) => e.from - STEP));
     const column = body.current.querySelectorAll('.hg-day')[days.indexOf(selected)];
     if (column) el.scrollLeft = column.offsetLeft - body.current.firstChild.offsetWidth;
     el.scrollTop = Math.max(0, (minute - start) / (DAY - start)) * body.current.offsetHeight;
@@ -105,7 +105,7 @@ export default function HourGrid({ days, entries, selected, onPick, onOpen, onAd
     const mine = entries.filter((e) => e.day === day && e.key !== drag?.entry.key);
     if (drag?.day === day) mine.push({ ...drag.entry, from: drag.from, to: drag.from === null ? null : Math.min(DAY, drag.from + drag.length), approx: false, when: undefined, live: true });
     const timed = mine.filter((e) => e.from !== null).sort((a, b) => a.from - b.from || a.to - b.to);
-    return { day, loose: mine.filter((e) => e.from === null).sort((a, b) => Boolean(a.done) - Boolean(b.done)), slots: sideBySide(timed.map(drawn)) };
+    return { day, loose: mine.filter((e) => e.from === null).sort((a, b) => Boolean(a.done) - Boolean(b.done)), slots: layered(timed.map(drawn)) };
   });
 
   return (
@@ -155,13 +155,15 @@ const Cross = ({ entry, onRemove }) => (
 function Slot({ entry: e, top, height, onGrab, onPress, onErase, onRemove }) {
   const Icon = e.type ? ACTIVITY_ICONS[e.type] : MODULES[e.module].icon;
   const time = e.when ?? `${hourOf(e.real.from)}–${hourOf(e.real.to % DAY)}`;
-  const long = e.to - e.from;
+  const long = e.clear;
   return (
-    <button type="button" data-tone={toneOf(e)} className={`slot ${looks(e)}${long <= 45 ? ' low' : long <= 60 ? ' snug' : long >= 90 ? ' tall' : ''}`} title={[`${time} ${e.title}`, e.detail].filter(Boolean).join('\n')}
-      style={{ top, height, left: `${(e.column / e.columns) * 100}%`, width: `${100 / e.columns}%` }} onPointerDown={(ev) => onGrab(ev, e.real)} onClick={onPress} onKeyDown={onErase}>
-      <b><Icon aria-hidden="true" /><span>{e.title}</span>{(e.done || e.finished) && <Check aria-label="Done" />}{e.clash && <TriangleAlert aria-label="Clash" />}</b>
-      <small>{e.missed ? `Missed, ${time}` : time}</small>
-      {e.detail && e.kind !== 'task' && long >= 75 && <small>{e.detail}</small>}
+    <button type="button" data-tone={toneOf(e)} className={`slot ${looks(e)}${e.level ? ' over' : ''}${long <= 45 ? ' low' : long <= 60 ? ' snug' : long >= 90 ? ' tall' : ''}`} title={[`${time} ${e.title}`, e.detail].filter(Boolean).join('\n')}
+      style={{ top, height, left: `${e.left * 100}%`, width: `${e.width * 100}%`, zIndex: e.live ? undefined : e.level + 1, '--clear': e.clear / (e.to - e.from) }} onPointerDown={(ev) => onGrab(ev, e.real)} onClick={onPress} onKeyDown={onErase}>
+      <span className="slot-text">
+        <b><Icon aria-hidden="true" /><span>{e.title}</span>{(e.done || e.finished) && <Check aria-label="Done" />}{e.clash && <TriangleAlert aria-label="Clash" />}</b>
+        <small>{e.missed ? `Missed, ${time}` : time}</small>
+        {e.detail && e.kind !== 'task' && <small>{e.detail}</small>}
+      </span>
       {e.sizable && !e.approx && <span className="slot-grip" onPointerDown={(ev) => onGrab(ev, e.real, true)} />}
       <Cross entry={e.real} onRemove={onRemove} />
     </button>

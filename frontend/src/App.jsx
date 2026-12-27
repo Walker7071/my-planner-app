@@ -1,9 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { CalendarDays, ChartColumn, Contrast, Ellipsis, Flame, Maximize, Minimize, Plus, Settings, Sun, Timer } from 'lucide-react';
+import { CalendarDays, ChartColumn, Contrast, Ellipsis, Flame, Maximize, Minimize, Plus, Search, Settings, Sun, Timer } from 'lucide-react';
 import { Button, Tile, Toast } from './components/ui';
+import ErrorBoundary from './components/ErrorBoundary';
+import Palette from './components/Palette';
 import QuickAdd from './components/QuickAdd';
+import ReminderSync from './components/ReminderSync';
 import RestTimer from './components/RestTimer';
 import { LISTS, listQuery } from './lib/api';
 import { clock } from './lib/format';
@@ -11,6 +14,8 @@ import { FocusProvider } from './components/FocusProvider';
 import { useFocusTimer } from './lib/focus';
 import { MODULES } from './lib/modules';
 import { setTheme, useTheme } from './lib/theme';
+import { toast } from './lib/toast';
+import { usePhone } from './lib/usePhone';
 import TodayPage from './pages/TodayPage';
 import TasksPage from './pages/TasksPage';
 import CalendarPage from './pages/CalendarPage';
@@ -23,19 +28,19 @@ import StatsPage from './pages/StatsPage';
 import TrainingPage from './pages/TrainingPage';
 import SettingsPage from './pages/SettingsPage';
 
-// `tab` pages are always in reach on a phone, the rest is behind "More".
+// `tab` pages are always in reach on a phone, the rest is behind "More". `words` find the page in the search.
 const PAGES = [
-  { path: '/', label: 'Today', icon: Sun, tone: 'yellow', page: TodayPage, tab: true },
-  { path: '/tasks', ...MODULES.plan, page: TasksPage, tab: true },
-  { path: '/calendar', label: 'Calendar', icon: CalendarDays, tone: 'red', page: CalendarPage },
-  { path: '/study', ...MODULES.study, page: StudyPage },
-  { path: '/focus', label: 'Focus', icon: Timer, tone: 'indigo', page: FocusPage },
-  { path: '/habits', ...MODULES.mind, page: HabitsPage },
-  { path: '/training', label: 'Training', icon: Flame, tone: 'orange', page: TrainingPage, tab: true, gap: true },
-  { path: '/running', ...MODULES.run, page: RunPage },
-  { path: '/weight', ...MODULES.body, page: WeightPage, tab: true },
-  { path: '/stats', label: 'Statistics', icon: ChartColumn, tone: 'mint', page: StatsPage, gap: true },
-  { path: '/settings', label: 'Settings', icon: Settings, tone: 'gray', page: SettingsPage },
+  { path: '/', label: 'Today', icon: Sun, tone: 'yellow', words: 'day mood note goals', page: TodayPage, tab: true },
+  { path: '/tasks', ...MODULES.plan, words: 'to do list board', page: TasksPage, tab: true },
+  { path: '/calendar', label: 'Calendar', icon: CalendarDays, tone: 'red', words: 'week month schedule hours', page: CalendarPage },
+  { path: '/study', ...MODULES.study, words: 'timetable classes subjects grades exams import csv', page: StudyPage },
+  { path: '/focus', label: 'Focus', icon: Timer, tone: 'indigo', words: 'timer pomodoro', page: FocusPage },
+  { path: '/habits', ...MODULES.mind, words: 'streak', page: HabitsPage },
+  { path: '/training', label: 'Training', icon: Flame, tone: 'orange', words: 'gym workout plan sets records time off holiday illness', page: TrainingPage, tab: true, gap: true },
+  { path: '/running', ...MODULES.run, words: 'runs activities strava pace', page: RunPage },
+  { path: '/weight', ...MODULES.body, words: 'body bmi goal', page: WeightPage, tab: true },
+  { path: '/stats', label: 'Statistics', icon: ChartColumn, tone: 'mint', words: 'charts year week in review', page: StatsPage, gap: true },
+  { path: '/settings', label: 'Settings', icon: Settings, tone: 'gray', words: 'goals theme strava backup restore reminders notifications start with windows', page: SettingsPage },
 ];
 
 // The page has the colour of its icon, apart from these, whose icons would make dull, glaring or alarming buttons.
@@ -60,9 +65,11 @@ export default function App() {
 
 function Shell() {
   const { pathname } = useLocation();
-  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState(null); // 'add' or 'find'
+  const phone = usePhone();
   const [menuFor, setMenuFor] = useState(null); // the path on which the phone menu was opened; navigating closes it
   const menuOpen = menuFor === pathname;
+  const close = () => setOpen(null);
   const current = PAGES.find((p) => p.path === pathname);
 
   useEffect(() => {
@@ -72,10 +79,15 @@ function Shell() {
 
   useEffect(() => {
     const onKey = (e) => {
+      if (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+        e.preventDefault(); // the browser would put the cursor into its address
+        if (!document.querySelector('dialog[open]')) setOpen('find');
+        return;
+      }
       const typing = e.target.closest?.('input, textarea, select, dialog');
       if (e.key === 'n' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        setAdding(true);
+        setOpen('add');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -86,8 +98,9 @@ function Shell() {
     <div className="shell" data-tone={ACCENTS[pathname] ?? current?.tone}>
       <nav className={menuOpen ? 'nav open' : 'nav'} aria-label="Menu">
         <div className="brand"><img src="/favicon.svg" alt="" />My Planner</div>
-        <Button primary className="nav-add" onClick={() => setAdding(true)} title="Shortcut: N key"><Plus />Add</Button>
+        <Button primary className="nav-add" onClick={() => setOpen('add')} title="Shortcut: N key"><Plus />Add</Button>
         <div className="nav-links">
+          <button type="button" className="nav-link find" onClick={() => setOpen('find')}><Tile icon={Search} tone="gray" /><span>Search</span><kbd>Ctrl K</kbd></button>
           {PAGES.map(({ path, label, icon, tone, tab, gap }) => (
             <NavLink key={path} to={path} end className={`nav-link${tab ? ' tab' : ''}${gap ? ' gap' : ''}`}>
               <Tile icon={icon} tone={tone} /><span>{label}</span>
@@ -98,17 +111,24 @@ function Shell() {
             <Tile icon={Ellipsis} tone="gray" /><span>More</span>
           </button>
         </div>
-        <FocusBadge />
+        {!phone && <div className="nav-live"><RestTimer /><FocusBadge /></div>}
       </nav>
       <main>
-        <Routes>
-          {PAGES.map(({ path, page: Page }) => <Route key={path} path={path} element={<Page />} />)}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <ErrorBoundary key={pathname}>
+          <Routes>
+            {PAGES.map(({ path, page: Page }) => <Route key={path} path={path} element={<Page />} />)}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ErrorBoundary>
       </main>
-      <button type="button" className="fab" aria-label="Add" onClick={() => setAdding(true)}><Plus /></button>
-      {adding && <QuickAdd onClose={() => setAdding(false)} />}
-      <RestTimer />
+      <button type="button" className="fab" aria-label="Add" onClick={() => setOpen('add')}><Plus /></button>
+      {open && (
+        <ErrorBoundary onError={() => { toast('This window has stopped working. Try again.', { error: true }); close(); }}>
+          {open === 'add' ? <QuickAdd onClose={close} /> : <Palette pages={PAGES} onClose={close} />}
+        </ErrorBoundary>
+      )}
+      {phone && <RestTimer />}
+      <ErrorBoundary onError={() => {}}><ReminderSync /></ErrorBoundary>
       <Toast />
     </div>
   );

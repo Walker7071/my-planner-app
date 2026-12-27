@@ -8,19 +8,22 @@ export const ERRORS = {
   offline: { label: 'No answer. Check your internet connection.' },
   badResponse: { label: 'The service gave an unexpected answer.' },
   invalid: { label: 'Check what you entered.' },
+  backupFile: { label: 'This file is not a backup of My Planner.' },
   folder: { label: 'This folder cannot be used. Enter the full path of a folder that exists.' },
   server: { label: 'Something went wrong. Try again.' },
   down: { label: 'The program is not responding. Start it again.' },
 };
 export const errorText = (code) => (ERRORS[code] ?? ERRORS.server).label;
 
+/** `body` is sent as JSON, or as it is when it is a zip file. */
 export async function api(path, { method = 'GET', body } = {}) {
+  const file = body instanceof Blob;
   let response;
   try {
     response = await fetch(`/api/${path}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers: body ? { 'Content-Type': file ? 'application/zip' : 'application/json' } : undefined,
+      body: body && !file ? JSON.stringify(body) : body,
     });
   } catch {
     throw new Error('down');

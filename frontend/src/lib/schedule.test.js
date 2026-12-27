@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agenda, discardLabel, discarded, hourOf, rescheduled, scheduleOf, spell } from './schedule.js';
+import { agenda, discardLabel, discarded, hourOf, layered, rescheduled, scheduleOf, spell } from './schedule.js';
 import { classesOn } from './study.js';
 import { asPlanned, planWeek, skippedIn } from './training.js';
 
@@ -97,4 +97,16 @@ test('everything else is deleted, and a repeating task only skips one time', () 
   assert.equal(discarded(entry, { sessions: [], courses: [] }), null);
   assert.equal(discardLabel(entry), 'Skip this one');
   assert.equal(discardLabel({ kind: 'task', item: { repeat: 'NONE' } }), 'Delete');
+});
+
+test('things that begin together share the width, a later one lies over the earlier below its name', () => {
+  const at = (from, to) => ({ from: from * 60, to: to * 60 });
+  const show = (slots) => layered(slots).map((s) => [s.from / 60, s.level, Number(s.left.toFixed(2)), Number(s.width.toFixed(2)), s.clear]);
+  assert.deepEqual(show([at(8, 9), at(9, 10)]), [[8, 0, 0, 1, 60], [9, 0, 0, 1, 60]]);
+  assert.deepEqual(show([at(8, 10), at(8.25, 10)]), [[8, 0, 0, 0.5, 120], [8.25, 0, 0.5, 0.5, 105]]);
+  assert.deepEqual(show([at(8, 11), at(8.5, 10)]), [[8, 0, 0, 1, 30], [8.5, 1, 0.14, 0.86, 90]]);
+  // The third begins an hour after the first and right after the second, so it shares the width with the second.
+  assert.deepEqual(show([at(8, 12), at(9, 11), at(9.25, 10)]), [[8, 0, 0, 1, 60], [9, 1, 0.14, 0.43, 120], [9.25, 1, 0.57, 0.43, 45]]);
+  // What is over gives its place back.
+  assert.deepEqual(show([at(8, 9), at(8.25, 11), at(9, 10)]), [[8, 0, 0, 0.5, 60], [8.25, 0, 0.5, 0.5, 45], [9, 1, 0.14, 0.86, 60]]);
 });

@@ -41,7 +41,7 @@ public final class RunningPlanner {
         return waitFor(() -> !answers(port)) && waitFor(RunningPlanner::databaseIsFree);
     }
 
-    static Path dataDir() {
+    public static Path dataDir() {
         String dir = System.getenv("PLANNER_DATA_DIR");
         return (dir != null ? Path.of(dir) : Path.of(System.getProperty("user.home"), ".my-planner")).toAbsolutePath();
     }

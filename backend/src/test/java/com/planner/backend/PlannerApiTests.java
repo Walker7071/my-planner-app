@@ -245,6 +245,33 @@ class PlannerApiTests {
     }
 
     @Test
+    void heldExercisesAreStoredInSeconds() throws Exception {
+        postJson("/api/workouts", """
+                {"date":"2027-01-04","name":"Core","sets":[{"exercise":"Plank","weight":0,"reps":0,"seconds":45},{"exercise":"Squat","weight":60,"reps":8}]}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sets[0].seconds").value(45))
+                .andExpect(jsonPath("$.sets[1].seconds").isEmpty());
+    }
+
+    @Test
+    void remindersAreReplacedAsAWholeAndChecked() throws Exception {
+        String reminder = """
+                [{"at":"2027-01-04T09:30:00","until":"2027-01-04T10:00:00","title":"Lecture","text":"Starts at 10:00","path":"%s"}]""";
+        putJson("/api/reminders", reminder.formatted("/calendar?day=2027-01-04")).andExpect(status().isNoContent());
+        putJson("/api/reminders", reminder.formatted("https://example.com")).andExpect(status().isBadRequest());
+        // Without the icon beside the clock there is nothing to show, and nothing to start with Windows.
+        postJson("/api/reminders/test", "").andExpect(status().isNoContent());
+        mvc.perform(get("/api/program")).andExpect(jsonPath("$.notifications").value(false)).andExpect(jsonPath("$.autostart").isEmpty());
+    }
+
+    @Test
+    void aFileThatIsNoBackupIsRefused() throws Exception {
+        mvc.perform(post("/api/backups/restore").contentType("application/zip").content("a photo".getBytes()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("backupFile"));
+        postJson("/api/backups/restore", "{\"file\":\"../planner.mv.db\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
     void invalidDataIsRejectedWithTheFieldName() throws Exception {
         postJson("/api/tasks", "{\"title\":\" \"}")
                 .andExpect(status().isBadRequest())

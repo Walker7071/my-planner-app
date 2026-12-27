@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lastSets, nextWeight, repRange } from './progress.js';
+import { goalText, isHold, lastSets, nextHold, nextWeight, repRange, timeRange } from './progress.js';
 
 const sets = (...list) => list.map(([weight, reps]) => ({ weight, reps }));
 const plan = { sets: 3, reps: '6-8' };
@@ -37,4 +37,25 @@ test('the last time is the newest workout with the exercise before the day', () 
   assert.equal(lastSets(all, '2026-12-31', 3).get('Squat')[0].weight, 85);
   assert.equal(lastSets(all, '2026-12-05').get('Squat')[0].weight, 80);
   assert.equal(lastSets(all, '2026-12-31').get('Bench press'), undefined);
+});
+
+test('times are read, also in minutes and on each side', () => {
+  assert.deepEqual(['20-30 s per side', '45s', '1 min', '1-2 minutes', '8-10', '3 sets', 'max', null].map(timeRange), [[20, 30], [45, 45], [60, 60], [60, 120], null, null, null, null]);
+  assert.deepEqual([goalText('20-30 s per side', true), goalText('1 min', true), goalText('45', true), goalText('6-8', false)], ['20-30', '60', '45', '6-8']);
+});
+
+test('an exercise is held when its plan, its name or the last time say so', () => {
+  assert.deepEqual([isHold('Something new', '30 s'), isHold('Plank', undefined), isHold('Plank', '45-60'), isHold('Copenhagen plank', '8-10'), isHold('Squat', '5')], [true, true, true, false, false]);
+  assert.equal(isHold('Something new', undefined, [{ seconds: 40 }]), true);
+  assert.equal(isHold('Something new', 'max', [{ reps: 40 }]), false);
+});
+
+test('a hold is told how long, from seconds and from what was written down as reps', () => {
+  const held = (...list) => list.map((seconds) => ({ weight: 0, reps: 0, seconds }));
+  const goal = { sets: 2, reps: '20-30 s' };
+  assert.equal(nextHold(held(30, 25), goal).why, 'Aim for 30 s in every set.');
+  assert.match(nextHold(held(30, 31), goal).why, /^Every set reached 30 s/);
+  assert.match(nextHold([{ weight: 0, reps: 30 }, { weight: 0, reps: 30 }], goal).why, /^Every set/);
+  assert.equal(nextHold(held(30), { sets: 1, reps: 'max' }), null);
+  assert.equal(nextHold(undefined, goal), null);
 });

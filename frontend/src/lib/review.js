@@ -1,5 +1,5 @@
 import { addDays, today as currentDay, weekDays, weekStart } from './dates.js';
-import { oneRepMax, records, volume } from './fitness.js';
+import { gain, records, volume } from './fitness.js';
 import { average, sum } from './format.js';
 import { classesOn, minutesOf } from './study.js';
 import { planWeek, skippedIn } from './training.js';
@@ -46,14 +46,14 @@ export function weekFigures(monday, lists, today = currentDay()) {
   };
 }
 
-/** What was better in the week than ever before: heavier sets, and the longest activity of a kind. First times are not records. */
+/** What was better in the week than ever before: heavier, longer or, without a weight, more reps, and the longest activity of a kind. First times are not records. */
 export function weekRecords(monday, { workouts, activities }) {
   const days = weekDays(monday);
   const before = new Map(records(workouts.filter((w) => w.date < monday)).map((r) => [r.exercise, r]));
   const lifts = records(workouts.filter((w) => days.includes(w.date)))
-    .filter((r) => r.max > 0 && before.has(r.exercise) && r.max > before.get(r.exercise).max)
     .map((r) => ({ ...r, before: before.get(r.exercise) }))
-    .sort((a, b) => b.max / oneRepMax(b.before.weight, b.before.reps) - a.max / oneRepMax(a.before.weight, a.before.reps));
+    .filter((r) => r.before && gain(r, r.before) > 1)
+    .sort((a, b) => gain(b, b.before) - gain(a, a.before));
   const far = (list) => list.reduce((best, a) => (a.distanceM > (best?.distanceM ?? 0) ? a : best), null);
   const distances = MOVING.flatMap((type) => {
     const mine = activities.filter((a) => a.type === type);

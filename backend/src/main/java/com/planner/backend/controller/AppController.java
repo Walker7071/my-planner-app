@@ -1,5 +1,6 @@
 package com.planner.backend.controller;
 
+import com.planner.backend.config.Quit;
 import com.planner.backend.config.RunningPlanner;
 import com.planner.backend.model.Setting;
 import com.planner.backend.repository.SettingRepository;
@@ -17,9 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AppController {
 
     private final SettingRepository settings;
+    private final Quit quit;
 
-    public AppController(SettingRepository settings) {
+    public AppController(SettingRepository settings, Quit quit) {
         this.settings = settings;
+        this.quit = quit;
     }
 
     @GetMapping("/api/ping")
@@ -52,15 +55,7 @@ public class AppController {
 
     @PostMapping("/api/shutdown")
     public void shutdown() {
-        // Exit from another thread after a moment, so this response still reaches the browser.
-        new Thread(() -> {
-            try {
-                Thread.sleep(500);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            System.exit(0);
-        }).start();
+        quit.soon();
     }
 
     private static boolean isBlank(String value) {

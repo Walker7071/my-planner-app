@@ -4,7 +4,7 @@ import { ChartColumn, ChartSpline, Copy, Dumbbell, History, Pencil, PersonStandi
 import { useList, useRemove, useSettings } from '../lib/api';
 import { EXERCISES, MUSCLES } from '../lib/catalog';
 import { addDays, formatDay, formatPast, lastWeeks, today, weekDays, weekStart } from '../lib/dates';
-import { groupSets, oneRepMax, records, setText, volume } from '../lib/fitness';
+import { bestText, groupSets, holdOf, holdText, oneRepMax, records, setText, volume } from '../lib/fitness';
 import { fmt, sum } from '../lib/format';
 import { useWeekPlan } from '../lib/useTraining';
 import { Chart, Rank } from './charts';
@@ -72,12 +72,21 @@ function Summary({ workouts }) {
   );
 }
 
+/** What the curve of an exercise shows: strength, or without a weight how long it was held or how often repeated. */
+const MEASURES = {
+  weight: { title: 'Estimated 1RM', name: 'kg', of: (s) => oneRepMax(s.weight, s.reps) },
+  hold: { title: 'Longest hold', name: 'Time', of: holdOf, format: holdText, steps: [5, 10, 15, 30, 60, 120, 300, 600, 1200] },
+  reps: { title: 'Most reps in a set', name: 'Reps', of: (s) => s.reps, format: (v) => fmt(v), steps: [1, 2, 5, 10, 20, 50, 100, 200] },
+};
+
 function Progress({ workouts }) {
   const best = useMemo(() => records(workouts), [workouts]);
   const [chosen, setChosen] = useState('');
   const exercise = chosen || best[0]?.exercise;
+  const record = best.find((r) => r.exercise === exercise);
+  const measure = record?.seconds ? MEASURES.hold : record && !record.max ? MEASURES.reps : MEASURES.weight;
   const history = [...workouts].reverse()
-    .map((w) => ({ day: w.date, label: formatDay(w.date), value: Math.max(0, ...w.sets.filter((s) => s.exercise === exercise).map((s) => oneRepMax(s.weight, s.reps))) }))
+    .map((w) => ({ day: w.date, label: formatDay(w.date), value: Math.max(0, ...w.sets.filter((s) => s.exercise === exercise).map(measure.of)) }))
     .filter((r) => r.value > 0);
   const weekly = lastWeeks(12).map((monday) => ({ label: formatDay(monday), value: sum(workouts.filter((w) => weekStart(w.date) === monday), (w) => volume(w.sets)) }));
 
@@ -96,7 +105,7 @@ function Progress({ workouts }) {
   return (
     <>
     <div className="stack">
-      <Chart title="Estimated 1RM" icon={ChartSpline} action={pick} kind="line" data={history} series={[{ key: 'value', name: 'kg' }]} empty="Save a workout with weights to see your progress." />
+      <Chart title={measure.title} icon={ChartSpline} action={pick} kind="line" data={history} format={measure.format} steps={measure.steps} series={[{ key: 'value', name: measure.name }]} empty="Save a workout to see your progress." />
       <Chart title="Volume per week" icon={ChartColumn} data={weekly} format={(v) => fmt(v)} series={[{ key: 'value', name: 'kg' }]} />
     </div>
     <div className="stack">
@@ -106,7 +115,7 @@ function Progress({ workouts }) {
           <div className="table-wrap">
             <table>
               <thead><tr><th>Exercise</th><th>Best set</th><th>1RM</th><th>Day</th></tr></thead>
-              <tbody>{best.slice(0, 12).map((r) => <tr key={r.exercise}><td>{r.exercise}</td><td>{r.weight ? `${fmt(r.weight, 2)} kg × ${r.reps}` : `${r.reps} reps`}</td><td>{r.max ? fmt(r.max) : '–'}</td><td>{formatPast(r.date)}</td></tr>)}</tbody>
+              <tbody>{best.slice(0, 12).map((r) => <tr key={r.exercise}><td>{r.exercise}</td><td>{r.weight && !r.seconds ? `${fmt(r.weight, 2)} kg × ${r.reps}` : bestText(r)}</td><td>{r.max ? fmt(r.max) : '–'}</td><td>{formatPast(r.date)}</td></tr>)}</tbody>
             </table>
           </div>
         </Panel>

@@ -8,7 +8,11 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -34,15 +38,21 @@ public class Backups {
     public record Status(String folder, LocalDate newest, int count, String secondFolder, String error) {
     }
 
+    /** One copy, the daily one of its day or the one made right before a restore. */
+    public record Copy(String file, LocalDateTime madeAt, boolean beforeRestore) {
+    }
+
     /** The chosen folder does not exist or cannot be written to. */
     public static class UnusableFolderException extends Exception {
     }
 
     static final int DAYS_KEPT = 14;
     static final int MONTHS_KEPT = 12;
+    static final int RESTORES_KEPT = 5;
 
     private static final String SECOND_FOLDER = "backupFolder";
     private static final Pattern NAME = Pattern.compile("my-planner-(\\d{4}-\\d\\d-\\d\\d)\\.zip");
+    private static final Pattern BEFORE_RESTORE = Pattern.compile("before-restore-\\d{4}-\\d\\d-\\d\\d-\\d{6}\\.zip");
     private static final Logger LOG = LoggerFactory.getLogger(Backups.class);
 
     private final Path folder;
@@ -94,6 +104,45 @@ public class Backups {
         return status();
     }
 
+    /** All copies in the data folder, newest first. */
+    public synchronized List<Copy> copies() throws IOException {
+        List<Copy> copies = new ArrayList<>();
+        for (Path file : filesIn(folder)) {
+            String name = file.getFileName().toString();
+            boolean beforeRestore = BEFORE_RESTORE.matcher(name).matches();
+            if (beforeRestore || NAME.matcher(name).matches()) {
+                copies.add(new Copy(name, LocalDateTime.ofInstant(Files.getLastModifiedTime(file).toInstant(), ZoneId.systemDefault()), beforeRestore));
+            }
+        }
+        copies.sort(Comparator.comparing(Copy::madeAt).reversed());
+        return copies;
+    }
+
+    /** Null when there is no such copy; the name comes from the page, so it must be one of the list. */
+    public Path find(String name) throws IOException {
+        return copies().stream().anyMatch(c -> c.file().equals(name)) ? folder.resolve(name) : null;
+    }
+
+    /** Copies the present data, so that a restore can be taken back. */
+    public synchronized void beforeRestore() throws IOException {
+        Files.createDirectories(folder);
+        write(folder.resolve("before-restore-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")) + ".zip"));
+        List<Path> old = filesIn(folder).stream().filter(f -> BEFORE_RESTORE.matcher(f.getFileName().toString()).matches())
+                .sorted(Comparator.reverseOrder()).skip(RESTORES_KEPT).toList();
+        for (Path file : old) {
+            Files.delete(file);
+        }
+    }
+
+    private static List<Path> filesIn(Path folder) throws IOException {
+        if (!Files.isDirectory(folder)) {
+            return List.of();
+        }
+        try (Stream<Path> files = Files.list(folder)) {
+            return files.toList();
+        }
+    }
+
     /** A zip with the database file, written while the program works. */
     public void write(Path zip) {
         jdbc.update("BACKUP TO ?", zip.toString());
@@ -142,13 +191,8 @@ public class Backups {
 
     /** The days that have a copy, newest first. Files with other names are not ours. */
     private static List<LocalDate> daysIn(Path folder) throws IOException {
-        if (!Files.isDirectory(folder)) {
-            return List.of();
-        }
-        try (Stream<Path> files = Files.list(folder)) {
-            return files.map(f -> NAME.matcher(f.getFileName().toString())).filter(Matcher::matches)
-                    .map(m -> LocalDate.parse(m.group(1))).sorted(Comparator.reverseOrder()).toList();
-        }
+        return filesIn(folder).stream().map(f -> NAME.matcher(f.getFileName().toString())).filter(Matcher::matches)
+                .map(m -> LocalDate.parse(m.group(1))).sorted(Comparator.reverseOrder()).toList();
     }
 
     /** Keeps the newest copies and, for a year, the first one of every month. */

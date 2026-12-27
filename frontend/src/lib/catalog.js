@@ -8,15 +8,17 @@ export const ACTIVITY_TYPES = [
 ];
 export const RUN_KINDS = ['Easy run', 'Long run', 'Intervals', 'Tempo run', 'Race'];
 export const TIME_OFF = [{ id: 'HOLIDAY', label: 'Holiday' }, { id: 'ILLNESS', label: 'Illness' }, { id: 'EXAMS', label: 'Exam weeks' }, { id: 'OTHER', label: 'Time off' }];
-export const MOODS = [{ id: 1, label: 'Awful' }, { id: 2, label: 'Poor' }, { id: 3, label: 'Okay' }, { id: 4, label: 'Good' }, { id: 5, label: 'Great' }];
+export const MOODS = [{ id: 1, label: 'Awful', tone: 'red' }, { id: 2, label: 'Poor', tone: 'orange' }, { id: 3, label: 'Okay', tone: 'yellow' }, { id: 4, label: 'Good', tone: 'green' }, { id: 5, label: 'Great', tone: 'cyan' }];
 
 const group = (muscle, names) => names.map((label) => ({ label, muscle }));
 export const EXERCISES = [
   ...group('Chest', ['Bench press', 'Dumbbell bench press', 'Incline press', 'Incline dumbbell press', 'Smith incline press', 'Chest fly', 'Push-ups']),
   ...group('Back', ['Deadlift', 'Pull-ups', 'Barbell row', 'Dumbbell row', 'Low row', 'High row', 'Elbows-out row', 'Lat pulldown', 'Dead hang']),
-  ...group('Legs', ['Squat', 'Front squat', 'Romanian deadlift', 'Lunges', 'Bulgarian split squat', 'Leg press', 'Hip thrust', 'Leg curl', 'Leg extension', 'Calf raise', 'Standing calf raise', 'Seated calf raise', 'Copenhagen plank']),
+  ...group('Legs', ['Squat', 'Front squat', 'Romanian deadlift', 'Lunges', 'Bulgarian split squat', 'Leg press', 'Hip thrust', 'Leg curl', 'Leg extension', 'Calf raise', 'Standing calf raise', 'Seated calf raise', 'Copenhagen plank', 'Wall sit']),
   ...group('Shoulders', ['Overhead press', 'Dumbbell shoulder press', 'Lateral raise', 'Dumbbell lateral raise', 'Cable lateral raise', 'Face pull']),
   ...group('Arms', ['Barbell curl', 'Dumbbell curl', 'Incline dumbbell curl', 'Preacher curl', 'Triceps pushdown', 'Overhead triceps extension', 'Dips', 'Skull crusher']),
-  ...group('Core', ['Plank', 'Cable crunch', 'Hanging leg raise', 'Garhammer raise']),
+  ...group('Core', ['Plank', 'Side plank', 'Cable crunch', 'Hanging leg raise', 'Garhammer raise']),
 ];
+/** Held instead of repeated, so what counts is seconds. */
+export const HOLDS = new Set(['Plank', 'Side plank', 'Copenhagen plank', 'Dead hang', 'Wall sit']);
 export const MUSCLES = [{ label: 'Chest' }, { label: 'Back' }, { label: 'Legs' }, { label: 'Shoulders' }, { label: 'Arms' }, { label: 'Core' }];

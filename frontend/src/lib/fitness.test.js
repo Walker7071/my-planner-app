@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestTimes, dayStreak, goalDate, groupSets, oneRepMax, predictTime, racePredictions, records, weekStreak, weightByWeek, weightChange, weightPace, weightTrend } from './fitness.js';
+import { bestTimes, dayStreak, goalDate, groupSets, oneRepMax, parseHold, predictTime, racePredictions, records, setText, weekStreak, weightByWeek, weightChange, weightPace, weightTrend } from './fitness.js';
 import { addDays, addMonths, weekStart } from './dates.js';
 import { axisTicks, clock, hours, num, parseClock, signed } from './format.js';
 
@@ -89,4 +89,16 @@ test('numbers and durations typed by people', () => {
   assert.equal(hours(27000), '7:30');
   assert.equal(signed(-1.24), '\u22121.2');
   assert.equal(signed(0.04), '0');
+});
+
+test('seconds are typed as a number or a clock and shown in words', () => {
+  assert.deepEqual(['45', ' 1:30 ', '90 s', '1:75', '0', 'long', '', undefined].map(parseHold), [45, 90, 90, null, null, null, null, null]);
+  assert.deepEqual([{ seconds: 45 }, { seconds: 150 }, { weight: 62.5, reps: 9 }, { weight: 0, reps: 12 }].map(setText), ['45 s', '2:30', '62.5×9', '12']);
+});
+
+test('the best hold is the longest, and an old plank in reps counts as seconds', () => {
+  const plank = (rest) => ({ exercise: 'Plank', weight: 0, reps: 0, ...rest });
+  const [best] = records([{ date: '2026-01-01', sets: [plank({ reps: 60 })] }, { date: '2026-02-01', sets: [plank({ seconds: 50 }), plank({ reps: 8 })] }]);
+  assert.deepEqual([best.seconds, best.reps, best.date], [60, 0, '2026-01-01']);
+  assert.deepEqual(groupSets([plank({ reps: 60 }), plank({ seconds: 50 })])[0].sets, [{ weight: 0, reps: 0, seconds: 60 }, { weight: 0, reps: 0, seconds: 50 }]);
 });

@@ -9,6 +9,7 @@ import Rings from '../components/Rings';
 import Schedule from '../components/Schedule';
 import SessionLine from '../components/SessionLine';
 import TaskRow from '../components/TaskRow';
+import Understood from '../components/Understood';
 import { Empty, IconButton, Modal, Panel, Tile } from '../components/ui';
 import WeightLog from '../components/WeightLog';
 import { api, useAction, useList, useSave, useSettings, useWeights } from '../lib/api';
@@ -18,9 +19,11 @@ import { groupSets, volume, weightChange, weightTrend } from '../lib/fitness';
 import { clock, fmt, signed, sum } from '../lib/format';
 import { ACTIVITY_ICONS, MODULES, activityTone } from '../lib/modules';
 import { repeats } from '../lib/repeat';
+import { describe, readLine, sayDay, taskFrom } from '../lib/quickText';
 import { EXAM_KINDS, dayWord } from '../lib/study';
 import { timeOffOn } from '../lib/training';
 import { byUrgency, dayOfTask, isLate } from '../lib/tasks';
+import { toast } from '../lib/toast';
 import { useDiscard } from '../lib/useDiscard';
 import { useWeekPlan } from '../lib/useTraining';
 
@@ -88,17 +91,23 @@ function DayTasks({ day }) {
   const save = useSave('tasks');
   const [title, setTitle] = useState('');
   const [editing, setEditing] = useState(null);
+  const line = readLine(title);
+  const target = line.dayGiven ? line.date : day;
+  const said = line.title && line.understood ? describe({ ...line, date: target === day ? null : target }) : [];
   const list = tasks.filter((x) => dayOfTask(x) === day || (day === today() && isLate(x))).sort(byUrgency);
   const add = (e) => {
     e.preventDefault();
     if (!title.trim()) return;
-    save.mutate({ title: title.trim(), status: 'TODO', category: 'Other', priority: 'MEDIUM', repeat: 'NONE', dueDate: `${day}T00:00:00` }, { onSuccess: () => setTitle('') });
+    // A line of which nothing is left as a name is a name itself.
+    const task = line.title ? taskFrom({ ...line, date: target }, day) : taskFrom({ title: title.trim() }, day);
+    save.mutate(task, { onSuccess: () => { setTitle(''); if (target !== day && line.title) toast(`Added: ${line.title}, ${sayDay(target)}`); } });
   };
   return (
     <Panel title="Tasks" icon={MODULES.plan.icon} tone="blue" action={<Link to="/tasks">All</Link>}>
       <form className="inline-add" onSubmit={add}>
         <input aria-label="New task for this day" placeholder="New task for this day" maxLength={255} value={title} onChange={(e) => setTitle(e.target.value)} />
         <IconButton icon={Plus} label="Add task" type="submit" disabled={!title.trim()} />
+        {said.length > 0 && <Understood parts={said} />}
       </form>
       {list.length > 0 && <ul className="rows">{list.map((x) => <TaskRow key={x.id} task={x} onEdit={setEditing} showDay={dayOfTask(x) !== day} {...(repeats(x) && { deleteLabel: 'Skip this one', onDelete: () => discard({ kind: 'task', item: x, title: x.title }) })} />)}</ul>}
       {editing && <Modal title="Task" onClose={() => setEditing(null)}><TaskForm task={editing} onDone={() => setEditing(null)} /></Modal>}
@@ -133,7 +142,7 @@ function DayHabits({ day }) {
   );
 }
 
-const FACES = { 1: [Angry, 'red'], 2: [Frown, 'orange'], 3: [Meh, 'yellow'], 4: [Smile, 'green'], 5: [Laugh, 'cyan'] };
+const FACES = { 1: Angry, 2: Frown, 3: Meh, 4: Smile, 5: Laugh };
 
 function DayNote({ day }) {
   const log = useList('days').find((d) => d.date === day) ?? {};
@@ -142,8 +151,8 @@ function DayNote({ day }) {
   return (
     <Panel title="How was your day?" icon={Heart} tone="red">
       <div className="moods" role="group" aria-label="Mood">
-        {MOODS.map(({ id, label }) => {
-          const [Face, tone] = FACES[id];
+        {MOODS.map(({ id, label, tone }) => {
+          const Face = FACES[id];
           return (
             <button key={id} type="button" data-tone={tone} aria-pressed={log.mood === id} onClick={() => save.mutate({ mood: log.mood === id ? 0 : id, note })}>
               <span className="face"><Face aria-hidden="true" /></span><span>{label}</span>

@@ -1,5 +1,5 @@
 import { today } from './dates';
-import { groupSets } from './fitness';
+import { groupSets, holdText } from './fitness';
 import { lastSets, nextWeight } from './progress';
 import { setsOf, targetOf } from './training';
 
@@ -9,7 +9,7 @@ export const saveDraft = (draft) => localStorage.setItem(DRAFT, JSON.stringify(d
 export const clearDraft = () => localStorage.removeItem(DRAFT);
 
 /** Numbers become text, because the inputs hold what was typed. */
-export const toText = (sets) => sets.map((s) => ({ weight: s.weight ? String(s.weight) : '', reps: String(s.reps) }));
+export const toText = (sets) => sets.map((s) => ({ weight: s.weight ? String(s.weight) : '', reps: s.reps ? String(s.reps) : '', seconds: s.seconds ? holdText(s.seconds).replace(' s', '') : '' }));
 
 /** Editor state for a new session; from a plan the sets are laid out with today's weight and only need reps. A past day has no running clock. */
 export function newDraft(plan, day = today(), workouts = []) {
@@ -20,7 +20,7 @@ export function newDraft(plan, day = today(), workouts = []) {
       const weight = nextWeight(last.get(i.exercise), i)?.weight;
       return {
         exercise: i.exercise, goal: [setsOf(i), targetOf(i)].filter(Boolean).join(', '), plan: { sets: i.sets, reps: i.reps, restMin: i.restMin },
-        sets: Array.from({ length: i.sets }, () => ({ weight: weight ? String(weight) : '', reps: '', target: i.reps })),
+        sets: Array.from({ length: i.sets }, () => ({ weight: weight ? String(weight) : '', reps: '', seconds: '', target: i.reps })),
       };
     }),
   };

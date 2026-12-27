@@ -1,36 +1,46 @@
 package com.planner.backend;
 
+import com.planner.backend.backup.Restore;
+import com.planner.backend.config.Autostart;
 import com.planner.backend.config.DesktopWindow;
+import com.planner.backend.config.Restart;
 import com.planner.backend.config.RunningPlanner;
+import java.io.IOException;
+import java.util.List;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
-import org.springframework.core.env.Environment;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
 @EnableScheduling
 public class BackendApplication {
 
-	public static void main(String[] args) {
+	public static void main(String[] args) throws IOException {
+		boolean desktop = Boolean.getBoolean("planner.desktop");
+		boolean window = desktop && !List.of(args).contains(Autostart.BACKGROUND);
 		// The planner keeps running after its window is closed. Clicking the .exe again only opens another window,
 		// but an .exe of another version takes the place of the one that is running.
 		int port = Integer.parseInt(System.getenv().getOrDefault("PLANNER_PORT", "8765"));
-		if (Boolean.getBoolean("planner.desktop") && RunningPlanner.answers(port)
-				&& (RunningPlanner.isSameVersion(port) || !RunningPlanner.stop(port))) {
-			DesktopWindow.open(port);
+		if (desktop && RunningPlanner.answers(port) && (RunningPlanner.isSameVersion(port) || !RunningPlanner.stop(port))) {
+			if (window) {
+				DesktopWindow.open(port, "/");
+			}
 			return;
 		}
-		SpringApplication.run(BackendApplication.class, args);
+		Restore.takeOver(RunningPlanner.dataDir());
+		Restart.prepare(() -> run(args));
+		run(args);
+		Restore.finish(RunningPlanner.dataDir());
+		if (window) {
+			DesktopWindow.open(port, "/");
+		}
 	}
 
-	@EventListener
-	void openWindow(ApplicationReadyEvent event) {
-		Environment env = event.getApplicationContext().getEnvironment();
-		if (env.getProperty("planner.desktop", Boolean.class, false)) {
-			DesktopWindow.open(env.getRequiredProperty("local.server.port", Integer.class));
-		}
+	private static void run(String... args) {
+		SpringApplication application = new SpringApplication(BackendApplication.class);
+		// The icon beside the clock needs a screen.
+		application.setHeadless(!Boolean.getBoolean("planner.desktop"));
+		application.run(args);
 	}
 
 }
