@@ -27,8 +27,9 @@ export const targetOf = (item) => [
 export const startLink = ({ title, day }) => `/training?start=${encodeURIComponent(title)}&day=${day}`;
 
 /** What was done, in short: "7.1 km, 5:32 /km" or "20 sets, 5,430 kg". */
-export function resultOf({ workout, activity }) {
-  if (workout) return [count(workout.sets.length, 'set'), volume(workout.sets) > 0 && `${fmt(volume(workout.sets))} kg`].filter(Boolean).join(', ');
+export function resultOf({ workout, activity }, settings) {
+  const lifted = workout && volume(workout.sets, settings);
+  if (workout) return [count(workout.sets.length, 'set'), lifted > 0 && `${fmt(lifted)} kg`].filter(Boolean).join(', ');
   const km = activity.distanceM / 1000;
   if (!km) return clock(activity.durationS);
   return [`${fmt(km, 1)} km`, activity.type === 'RUN' && `${clock(activity.durationS / km)} /km`].filter(Boolean).join(', ');

@@ -7,7 +7,7 @@ import TimeOffForm from '../components/TimeOffForm';
 import { PlanForm, SessionForm } from '../components/trainingForms';
 import { Button, Empty, IconButton, Modal, PageHead, Panel, Segmented } from '../components/ui';
 import WorkoutEditor from '../components/WorkoutEditor';
-import { useList, useRemove } from '../lib/api';
+import { useList, useRemove, useSettings } from '../lib/api';
 import { TIME_OFF } from '../lib/catalog';
 import { daysAhead } from '../lib/clashes';
 import { addDays, formatDay, today, weekDays, weekStart } from '../lib/dates';
@@ -26,14 +26,16 @@ const VIEWS = [{ id: 'plan', label: 'Plan' }, { id: 'log', label: 'Gym progress'
 /** The plan of the week with the gym workouts, what came out of them, and the workout in progress. */
 export default function TrainingPage() {
   const [params, setParams] = useSearchParams();
+  const workouts = useList('workouts');
   const view = params.get('view') === 'log' ? 'log' : 'plan';
   const show = (id) => setParams(id === 'log' ? { view: id } : {}, { replace: true });
   if (asksForWorkout(params)) return <Workout params={params} onDone={() => show(view)} />;
 
-  const busy = loadDraft() !== null;
+  const draft = loadDraft(workouts);
+  const busy = draft !== null;
   const tabs = <Segmented label="View" value={view} onChange={show} options={VIEWS} />;
   const link = (what) => (view === 'log' ? `/training?view=log&${what}` : `/training?${what}`);
-  const resume = busy && <Link className="btn primary" to={link('workout=1')}><Play />Continue workout</Link>;
+  const resume = busy && <Link className="btn primary" to={link('workout=1')}><Play />{draft.id ? 'Continue editing' : 'Continue workout'}{draft.date !== today() && `, ${formatDay(draft.date)}`}</Link>;
   if (view === 'plan') return <Plan tabs={tabs} busy={busy} resume={resume} />;
   return <GymLog busy={busy} head={<PageHead title="Training">{tabs}{resume || <Link className="btn primary" to={link('new=1')}><Play />Start workout</Link>}</PageHead>} />;
 }
@@ -41,7 +43,7 @@ export default function TrainingPage() {
 /** A workout in progress comes before anything else that was asked for, so that it is never lost. */
 function Workout({ params, onDone }) {
   const [plans, workouts] = [useList('workout-plans'), useList('workouts')];
-  const [draft] = useState(() => loadDraft() ?? draftFor(params, plans, workouts));
+  const [draft] = useState(() => loadDraft(workouts) ?? draftFor(params, plans, workouts));
   return <div className="page"><PageHead title="Training" /><WorkoutEditor initial={draft} onDone={onDone} /></div>;
 }
 
@@ -114,6 +116,7 @@ function Session({ entry, busy, onOpen }) {
   const discard = useDiscard();
   const bringBack = useBringBack();
   const plan = planOf(entry, useList('workout-plans'));
+  const settings = useSettings();
   const Icon = ACTIVITY_ICONS[entry.type];
   const { state, record } = entry;
   const details = [whenOf(entry), entry.day !== entry.date && `from ${formatDay(entry.date, { weekday: 'short' })}`, entry.distanceKm && `${fmt(entry.distanceKm, 1)} km`].filter(Boolean).join(', ');
@@ -123,7 +126,8 @@ function Session({ entry, busy, onOpen }) {
       {['today', 'ahead', 'missed'].includes(state) && <IconButton className="session-skip" icon={X} label={`Skip this week: ${entry.title}`} onClick={() => discard({ kind: 'session', item: entry, day: entry.day, title: entry.title })} />}
       {details && <small>{details}</small>}
       {state === 'skipped' && <>{!entry.off && <small>Skipped this week</small>}<Button onClick={() => bringBack(entry)}>Bring back</Button></>}
-      {state === 'done' && <small className="result"><Check aria-hidden="true" />{resultOf(record)}{record.day !== entry.day && `, ${formatDay(record.day, { weekday: 'short' })}`}</small>}
+      {state === 'done' && <small className="result"><Check aria-hidden="true" />{resultOf(record, settings)}{record.day !== entry.day && `, ${formatDay(record.day, { weekday: 'short' })}`}</small>}
+      {state === 'done' && !busy && record.workout && <Link className="btn" to={`/training?edit=${record.workout.id}`}><Pencil />Edit</Link>}
       {state === 'missed' && <small>Missed</small>}
       {!['done', 'skipped'].includes(state) && plan && <small>{planSize(plan)}</small>}
       {entry.note && state !== 'skipped' && <small className="session-note">{entry.note}</small>}

@@ -4,7 +4,24 @@ import { lastSets, nextWeight } from './progress';
 import { setsOf, targetOf } from './training';
 
 const DRAFT = 'workoutDraft';
-export const loadDraft = () => JSON.parse(localStorage.getItem(DRAFT));
+
+/** Whether nothing would be lost without it: a saved workout that was only looked at, or a new one without a single result. */
+export function isUntouched(draft, workouts) {
+  if (!draft.id) return !draft.exercises.some((e) => e.sets.some((s) => s.reps || s.seconds));
+  const saved = workouts.find((w) => w.id === draft.id);
+  return Boolean(saved) && JSON.stringify(editDraft(saved)) === JSON.stringify(draft);
+}
+
+/**
+ * The workout in progress, or a saved one with changes that are not saved yet. A new one without a result is forgotten once its
+ * day is over, or once the same one was saved, perhaps on the other device.
+ */
+export function loadDraft(workouts) {
+  const draft = JSON.parse(localStorage.getItem(DRAFT));
+  if (!draft || !isUntouched(draft, workouts)) return draft;
+  const begun = !draft.id && draft.date === today() && !workouts.some((w) => w.date === draft.date && w.name === draft.name.trim());
+  return begun ? draft : null;
+}
 export const saveDraft = (draft) => localStorage.setItem(DRAFT, JSON.stringify(draft));
 export const clearDraft = () => localStorage.removeItem(DRAFT);
 

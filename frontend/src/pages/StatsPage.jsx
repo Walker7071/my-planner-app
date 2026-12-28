@@ -6,10 +6,11 @@ import { Button, IconButton, PageHead, Panel, Segmented, Stat, Stats } from '../
 import WeekReview from '../components/WeekReview';
 import { useList, useSettings, useWeights } from '../lib/api';
 import { addDays, formatDay, lastWeeks, today, weekStart } from '../lib/dates';
-import { volume, weightTrend } from '../lib/fitness';
+import { weightTrend } from '../lib/fitness';
 import { fmt, hours, signed, sum } from '../lib/format';
 import { MODULES } from '../lib/modules';
 import { trainingMinutes } from '../lib/review';
+import { useVolume } from '../lib/useTraining';
 
 const VIEWS = [{ id: 'trends', label: 'Trends' }, { id: 'week', label: 'Week in review' }];
 
@@ -38,6 +39,7 @@ export default function StatsPage() {
 function Trends({ tabs }) {
   const [weeks, setWeeks] = useState(12);
   const goals = useSettings();
+  const volume = useVolume();
   const [tasks, workouts, activities, focus, habits] = [useList('tasks'), useList('workouts'), useList('activities'), useList('focus'), useList('habits')];
   const training = trainingMinutes(workouts, activities);
   const trend = weightTrend(useWeights());

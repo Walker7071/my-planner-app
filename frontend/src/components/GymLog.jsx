@@ -4,17 +4,19 @@ import { ChartColumn, ChartSpline, Copy, Dumbbell, History, Pencil, PersonStandi
 import { useList, useRemove, useSettings } from '../lib/api';
 import { EXERCISES, MUSCLES } from '../lib/catalog';
 import { addDays, formatDay, formatPast, lastWeeks, today, weekDays, weekStart } from '../lib/dates';
-import { bestText, groupSets, holdOf, holdText, oneRepMax, records, setText, volume } from '../lib/fitness';
+import { bestText, holdOf, holdText, oneRepMax, records } from '../lib/fitness';
 import { fmt, sum } from '../lib/format';
-import { useWeekPlan } from '../lib/useTraining';
+import { useVolume, useWeekPlan } from '../lib/useTraining';
 import { Chart, Rank } from './charts';
 import NextSession from './NextSession';
+import SetList from './SetList';
 import { Button, Empty, IconButton, Panel, Stat, Stats } from './ui';
 
 /** What was lifted: the week in figures, every workout, and the progress of each exercise. `head` is the head of the page. */
 export default function GymLog({ head, busy }) {
   const workouts = useList('workouts');
   const remove = useRemove('workouts');
+  const volume = useVolume();
   const [, setParams] = useSearchParams();
   const [limit, setLimit] = useState(8);
   const sorted = useMemo(() => [...workouts].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id), [workouts]);
@@ -38,7 +40,7 @@ export default function GymLog({ head, busy }) {
                       <IconButton icon={Trash2} label={`Delete: ${w.name}`} onClick={() => remove.mutate({ item: w })} />
                     </span>
                   </div>
-                  <ul className="set-list">{groupSets(w.sets).map((g, i) => <li key={i}><span>{g.exercise}</span><span className="muted">{g.sets.map(setText).join('  ')}</span></li>)}</ul>
+                  <SetList sets={w.sets} />
                   {w.notes && <p className="muted">{w.notes}</p>}
                 </li>
               ))}
@@ -54,6 +56,7 @@ export default function GymLog({ head, busy }) {
 
 function Summary({ workouts }) {
   const goals = useSettings();
+  const volume = useVolume();
   const activities = useList('activities');
   const week = weekDays(today());
   const plan = useWeekPlan(today());
@@ -80,6 +83,7 @@ const MEASURES = {
 };
 
 function Progress({ workouts }) {
+  const volume = useVolume();
   const best = useMemo(() => records(workouts), [workouts]);
   const [chosen, setChosen] = useState('');
   const exercise = chosen || best[0]?.exercise;

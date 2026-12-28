@@ -47,7 +47,7 @@ export default function WeekReview({ monday }) {
         <Stat icon={MODULES.mind.icon} tone="pink" label="Habit targets" value={week.habits === null ? '–' : Math.round(week.habits * 100)} unit={week.habits === null ? '' : '%'} note={week.habits !== null && before.habits !== null && versus(week.habits * 100, before.habits * 100, '%', 0)} />
       </Stats>
       <div className="thirds review grow">
-        <PlanList week={week} />
+        <PlanList week={week} settings={lists.settings} />
         <div className="stack">
           <Chart title="Training, minutes a day" icon={Flame} tone="red" data={week.minutes.map((d) => ({ label: formatDay(d.day, DAY), gym: d.gym, run: d.run, other: d.other }))} format={(v) => fmt(v)}
             series={[{ key: 'gym', name: 'Gym', tone: 'orange' }, { key: 'other', name: 'Other', tone: 'blue' }, { key: 'run', name: 'Running', tone: 'green' }]} empty="No training in this week." />
@@ -75,7 +75,7 @@ export default function WeekReview({ monday }) {
 
 const WORDS = { missed: 'Missed', today: 'Today', ahead: 'Still ahead' };
 
-function PlanList({ week }) {
+function PlanList({ week, settings }) {
   const rows = [...week.plan, ...week.skipped].sort((a, b) => a.day.localeCompare(b.day));
   return (
     <Panel title="Plan and what was done" icon={CalendarCheck} tone="orange" action={<Link to="/training">Plan</Link>}>
@@ -85,7 +85,7 @@ function PlanList({ week }) {
           <li key={e.key} className={`line review-${e.state}`}>
             <Tile icon={ACTIVITY_ICONS[e.type]} tone={activityTone(e.type)} />
             <span><b>{e.title}</b><small>{[formatDay(e.day, DAY), whenOf(e), e.distanceKm && `${fmt(e.distanceKm, 1)} km planned`].filter(Boolean).join(', ')}</small></span>
-            <span className="line-end">{e.record ? <span className="result"><Check aria-label="Done" />{resultOf(e.record)}</span> : <small>{e.state === 'skipped' ? TIME_OFF.find((k) => k.id === e.off?.kind)?.label ?? 'Skipped' : WORDS[e.state]}</small>}</span>
+            <span className="line-end">{e.record ? <span className="result"><Check aria-label="Done" />{resultOf(e.record, settings)}</span> : <small>{e.state === 'skipped' ? TIME_OFF.find((k) => k.id === e.off?.kind)?.label ?? 'Skipped' : WORDS[e.state]}</small>}</span>
           </li>
         ))}
       </ul>

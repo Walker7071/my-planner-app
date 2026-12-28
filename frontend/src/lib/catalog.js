@@ -21,4 +21,6 @@ export const EXERCISES = [
 ];
 /** Held instead of repeated, so what counts is seconds. */
 export const HOLDS = new Set(['Plank', 'Side plank', 'Copenhagen plank', 'Dead hang', 'Wall sit']);
+/** Done with one arm or leg at a time unless a setting says otherwise. */
+export const ONE_SIDE = new Set(['Bulgarian split squat', 'Cable lateral raise']);
 export const MUSCLES = [{ label: 'Chest' }, { label: 'Back' }, { label: 'Legs' }, { label: 'Shoulders' }, { label: 'Arms' }, { label: 'Core' }];

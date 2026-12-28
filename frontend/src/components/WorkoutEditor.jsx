@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Equal, Hourglass, Plus, TrendingDown, TrendingUp, X } from 'lucide-react';
-import { useList, useSave } from '../lib/api';
+import { Check, Equal, Hourglass, Plus, TrendingDown, TrendingUp, Weight, X } from 'lucide-react';
+import { useList, useSave, useSettings } from '../lib/api';
 import { EXERCISES } from '../lib/catalog';
 import { today } from '../lib/dates';
-import { parseHold, setText, volume } from '../lib/fitness';
+import { countOf, parseHold, setText, volume } from '../lib/fitness';
 import { fmt, num } from '../lib/format';
 import { AWAY } from '../lib/phone';
 import { goalText, isHold, lastSets, likely, nextHold, nextWeight } from '../lib/progress';
 import { startRest, stopRest } from '../lib/rest';
 import { toast } from '../lib/toast';
 import { useAwake } from '../lib/useAwake';
-import { clearDraft, saveDraft, toText } from '../lib/workoutDraft';
+import { clearDraft, isUntouched, saveDraft, toText } from '../lib/workoutDraft';
+import LiftCount from './LiftCount';
 import { Button, Field, IconButton, NumberField, Panel } from './ui';
 
 const REST_MIN = 2; // where the plan does not say
@@ -19,9 +20,11 @@ const undone = (set) => !set.reps && !set.seconds;
 /** A session in progress is kept in the browser until saved, so closing the window does not lose it. */
 export default function WorkoutEditor({ initial, onDone }) {
   const workouts = useList('workouts');
+  const settings = useSettings();
   const save = useSave('workouts');
   const [draft, setDraft] = useState(initial);
   const [adding, setAdding] = useState('');
+  const [counting, setCounting] = useState(null); // the exercise whose way of counting is open
   const change = (changes) => setDraft((d) => ({ ...d, ...changes }));
 
   useEffect(() => { saveDraft(draft); }, [draft]);
@@ -112,7 +115,10 @@ export default function WorkoutEditor({ initial, onDone }) {
                 <IconButton icon={X} label={`Delete set ${j + 1}`} onClick={() => setExercise(i, (x) => ({ sets: x.sets.filter((_, k) => k !== j) }))} />
               </div>
             ))}
-            <Button quiet onClick={() => setExercise(i, (x) => ({ sets: [...x.sets, { weight: '', reps: '', seconds: '', ...x.sets.at(-1) }] }))}><Plus />Add set</Button>
+            <div className="exercise-foot">
+              <Button quiet onClick={() => setExercise(i, (x) => ({ sets: [...x.sets, { weight: '', reps: '', seconds: '', ...x.sets.at(-1) }] }))}><Plus />Add set</Button>
+              {!holds[i] && <CountButton count={countOf(e.exercise, settings)} onClick={() => setCounting(e.exercise)} />}
+            </div>
           </section>
         ))}
         <form className="exercise add" onSubmit={addExercise}>
@@ -122,15 +128,20 @@ export default function WorkoutEditor({ initial, onDone }) {
         </form>
       </div>
       <div className="editor-foot">
-        <span className="muted">Sets: <b>{sets.length}</b> · Volume: <b>{fmt(volume(sets))} kg</b></span>
+        <span className="muted">Sets: <b>{sets.length}</b> · Volume: <b>{fmt(volume(sets, settings))} kg</b></span>
         <span className="button-row">
           {live && <Button aria-pressed={resting} onClick={switchRest}><Hourglass />Rest timer: {resting ? 'on' : 'off'}</Button>}
-          <Button quiet onClick={() => { if (!sets.length || window.confirm('Discard this workout?')) { clearDraft(); stopRest(); onDone(); } }}>{draft.id ? 'Cancel' : 'Discard'}</Button>
+          <Button quiet onClick={() => { if (isUntouched(draft, workouts) || window.confirm(draft.id ? 'Discard your changes?' : 'Discard this workout?')) { clearDraft(); stopRest(); onDone(); } }}>{draft.id ? 'Cancel' : 'Discard'}</Button>
         </span>
       </div>
+      {counting && <LiftCount exercise={counting} set={sets.findLast((s) => s.exercise === counting && s.weight > 0)} onClose={() => setCounting(null)} />}
     </Panel>
   );
 }
+
+const CountButton = ({ count: { times, text }, onClick }) => (
+  <button type="button" className="count-as" title="How the weight is counted" onClick={onClick}><Weight aria-hidden="true" />{times > 1 ? `× ${times}, ${text}` : 'Counted once'}</button>
+);
 
 /** The weight for today and why. It is already filled in; the user has the last word. */
 function Advice({ next }) {

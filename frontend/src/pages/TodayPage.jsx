@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Angry, CalendarDays, Frown, Heart, Laugh, Meh, Plus, Smile } from 'lucide-react';
+import { Angry, CalendarDays, Frown, Heart, Laugh, Meh, Pencil, Plus, Smile } from 'lucide-react';
 import { Chart } from '../components/charts';
 import DaySky from '../components/DaySky';
 import { TaskForm } from '../components/forms';
@@ -15,7 +15,7 @@ import WeightLog from '../components/WeightLog';
 import { api, useAction, useList, useSave, useSettings, useWeights } from '../lib/api';
 import { MOODS, TIME_OFF } from '../lib/catalog';
 import { addDays, daysBetween, formatDay, timeOf, today, weekDays } from '../lib/dates';
-import { groupSets, volume, weightChange, weightTrend } from '../lib/fitness';
+import { groupSets, weightChange, weightTrend } from '../lib/fitness';
 import { clock, fmt, signed, sum } from '../lib/format';
 import { ACTIVITY_ICONS, MODULES, activityTone } from '../lib/modules';
 import { repeats } from '../lib/repeat';
@@ -26,7 +26,8 @@ import { byUrgency, dayOfTask, isLate } from '../lib/tasks';
 import { toast } from '../lib/toast';
 import { useDiscard } from '../lib/useDiscard';
 import { useSwipe } from '../lib/useSwipe';
-import { useWeekPlan } from '../lib/useTraining';
+import { useVolume, useWeekPlan } from '../lib/useTraining';
+import { loadDraft } from '../lib/workoutDraft';
 
 export default function TodayPage() {
   const [params, setParams] = useSearchParams();
@@ -176,8 +177,11 @@ function DayNote({ day }) {
 }
 
 function DayTraining({ day }) {
-  const workouts = useList('workouts').filter((w) => w.date === day);
+  const all = useList('workouts');
+  const workouts = all.filter((w) => w.date === day);
+  const busy = loadDraft(all) !== null;
   const activities = useList('activities');
+  const volume = useVolume();
   const plan = useWeekPlan(day);
   const off = timeOffOn(day, useList('time-off'));
   const planned = plan.filter((e) => e.day === day && e.state !== 'done');
@@ -189,7 +193,8 @@ function DayTraining({ day }) {
         {planned.map((e) => <SessionLine key={e.key} entry={e} />)}
         {workouts.map((w) => (
           <li key={`w${w.id}`} className="line"><Tile icon={MODULES.gym.icon} tone="orange" /><span><b>{w.name}</b><small>{groupSets(w.sets).map((g) => g.exercise).join(', ')}</small></span>
-            <span className="line-end">{fmt(volume(w.sets))} kg<small>{w.sets.length} {w.sets.length === 1 ? 'set' : 'sets'}</small></span></li>
+            <span className="line-end">{fmt(volume(w.sets))} kg<small>{w.sets.length} {w.sets.length === 1 ? 'set' : 'sets'}</small></span>
+            {!busy && <span className="row-actions"><Link className="icon-btn" aria-label={`Edit: ${w.name}`} title="Edit" to={`/training?view=log&edit=${w.id}`}><Pencil aria-hidden="true" /></Link></span>}</li>
         ))}
         {mine.map((a) => (
             <li key={`a${a.id}`} className="line"><Tile icon={ACTIVITY_ICONS[a.type]} tone={activityTone(a.type)} /><span><b>{a.name || 'Activity'}</b><small>{timeOf(a.startTime)}{a.avgHr ? `, ${a.avgHr} bpm` : ''}</small></span>

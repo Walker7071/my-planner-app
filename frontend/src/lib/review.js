@@ -37,7 +37,7 @@ export function weekFigures(monday, lists, today = currentDay()) {
     minutes: days.map((d) => ({ day: d, ...minutes.get(d) })),
     trainingMin: sum(days, (d) => minutes.get(d)?.total),
     km: sum(activities.filter((a) => a.type === 'RUN' && has(a.startTime)), (a) => a.distanceM) / 1000,
-    lifted: sum(workouts.filter((w) => has(w.date)), (w) => volume(w.sets)),
+    lifted: sum(workouts.filter((w) => has(w.date)), (w) => volume(w.sets, lists.settings)),
     weight: average(lists.body.filter((m) => m.weight && has(m.date)).map((m) => m.weight)),
     focusMin: sum(lists.focus.filter((f) => has(f.finishedAt)), (f) => f.minutes),
     tasks: lists.tasks.filter((t) => has(t.completedAt)).length,

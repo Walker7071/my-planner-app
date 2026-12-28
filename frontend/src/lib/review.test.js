@@ -30,6 +30,7 @@ test('the figures of a week', () => {
   const week = weekFigures(MONDAY, lists, '2027-01-10');
   assert.deepEqual([week.done, week.plan.length, week.skipped.length], [2, 2, 1]);
   assert.deepEqual([week.km, week.lifted, week.weight, week.focusMin, week.tasks], [10, 82.5 * 5 + 95 * 5 + 80, 79.5, 50, 1]);
+  assert.equal(weekFigures(MONDAY, { ...lists, settings: { 'lift.Dips': 'side' } }, '2027-01-10').lifted, week.lifted + 80);
   assert.equal(week.trainingMin, 75 + 30); // the watch says 75 minutes in the gym, not 60 and 75
   assert.equal(week.habits, 3 / 4); // a habit started later does not count yet, one tick too many does not either
   assert.deepEqual(week.moods.map((m) => m.mood), [null, 4, null, null, null, null, null]);

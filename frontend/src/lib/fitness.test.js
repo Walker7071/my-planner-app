@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestTimes, dayStreak, goalDate, groupSets, oneRepMax, parseHold, predictTime, racePredictions, records, setText, weekStreak, weightByWeek, weightChange, weightPace, weightTrend } from './fitness.js';
+import { bestTimes, countKey, countOf, dayStreak, goalDate, groupSets, oneRepMax, parseHold, predictTime, racePredictions, records, setText, volume, weekStreak, weightByWeek, weightChange, weightPace, weightTrend } from './fitness.js';
 import { addDays, addMonths, weekStart } from './dates.js';
 import { axisTicks, clock, hours, num, parseClock, signed } from './format.js';
 
@@ -8,6 +8,17 @@ test('one-rep max', () => {
   assert.equal(oneRepMax(100, 1), 100);
   assert.equal(oneRepMax(90, 10), 120);
   assert.equal(oneRepMax(90, 0), 0);
+});
+
+test('what is done with one side at a time or with two dumbbells counts more than once', () => {
+  const sets = [{ exercise: 'Bulgarian split squat', weight: 25, reps: 10 }, { exercise: 'Bench press', weight: 80, reps: 5 }, { exercise: 'Plank', weight: 0, reps: 0, seconds: 45 }];
+  assert.equal(volume(sets, {}), 500 + 400);
+  assert.equal(volume(sets, { [countKey('Bench press')]: 'hands' }), 500 + 800);
+  assert.equal(volume(sets, { [countKey('Bulgarian split squat')]: 'side hands' }), 1000 + 400);
+  assert.equal(volume(sets, { [countKey('Bulgarian split squat')]: 'once' }), 250 + 400);
+  assert.deepEqual(countOf('Bulgarian split squat', {}), { side: true, hands: false, times: 2, text: 'each side' });
+  assert.equal(countOf('Squat', { [countKey('Squat')]: 'side hands' }).text, 'each side, two dumbbells');
+  assert.equal(countKey('x'.repeat(255)).length, 200);
 });
 
 test('sets are grouped only when consecutive', () => {

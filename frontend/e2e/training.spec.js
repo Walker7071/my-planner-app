@@ -92,6 +92,72 @@ test('a saved workout is edited and repeated, and records show seconds', async (
   expect(await api('workouts')).toHaveLength(6);
 });
 
+test('an exercise done with one side at a time counts twice, everywhere and also in what was saved', async ({ page, api }) => {
+  const { go, button, dialog } = on(page);
+  const first = page.locator('.workout').first();
+  await go('/training?view=log');
+  await expect(first).toContainText('1,800 kg');
+  await first.hover();
+  await button('Edit: Pull + legs').click();
+  await expect(page.locator('.editor-foot')).toContainText('1,800 kg');
+  await card(page, 'Deadlift').getByRole('button', { name: 'Counted once' }).click();
+  await expect(dialog).toContainText('120 kg × 5 counts as 600 kg');
+  await dialog.getByRole('switch', { name: 'One side at a time' }).check();
+  await expect(dialog).toContainText('counts as 1,200 kg');
+  await dialog.getByRole('switch', { name: 'A dumbbell in each hand' }).check();
+  await expect(dialog).toContainText('counts as 2,400 kg');
+  await dialog.getByRole('switch', { name: 'A dumbbell in each hand' }).uncheck();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(card(page, 'Deadlift')).toContainText('× 2, each side');
+  await expect(page.locator('.editor-foot')).toContainText('3,600 kg');
+  await button('Cancel').click();
+  await expect(first).toContainText('3,600 kg');
+  await expect(first).toContainText('Deadlift each side');
+  await expect(page.locator('tr', { hasText: 'Deadlift' })).toContainText('120 kg × 5'); // a record stays what was lifted at once
+  expect((await api('settings'))['lift.Deadlift']).toBe('side');
+});
+
+test('only a workout with something in it waits to be continued', async ({ page, api }) => {
+  const { go, button } = on(page);
+  const resume = page.getByRole('link', { name: /^Continue/ });
+  const draft = (value) => page.evaluate((v) => localStorage.setItem('workoutDraft', JSON.stringify(v)), value);
+  const plain = { startedAt: null, durationMin: '', notes: '' };
+  const bench = (reps) => [{ exercise: 'Bench press', sets: [{ weight: '80', reps, seconds: '' }] }];
+  await go('/training');
+  await draft({ ...plain, date: day(0), name: '', exercises: [] }); // started days ago and forgotten
+  await go('/training');
+  await expect(page.locator('.session').first()).toBeVisible();
+  await expect(resume).toHaveCount(0);
+  await draft({ ...plain, date: day(3), name: 'Push', exercises: bench('') });
+  await go('/training');
+  await expect(resume).toHaveText('Continue workout');
+  await api('workouts', { name: 'Push', date: day(3), durationMin: 60, notes: null, sets: [{ exercise: 'Bench press', weight: 80, reps: 8 }] }); // on the phone
+  await go('/training');
+  await expect(page.locator('.session.done', { hasText: 'Push' })).toHaveCount(1);
+  await expect(resume).toHaveCount(0);
+  await draft({ ...plain, date: day(1), name: 'Push', exercises: bench('8') });
+  await go('/training');
+  await expect(resume).toContainText('Continue workout, ');
+  await page.evaluate(() => localStorage.removeItem('workoutDraft'));
+
+  // A done session opens its workout. Only looked at, it leaves nothing behind.
+  await go('/training');
+  const edit = page.locator('.session.done', { hasText: 'Push' }).getByRole('link', { name: 'Edit' });
+  await edit.click();
+  await expect(input(page, 'Bench press', 1)).toHaveValue('8');
+  await page.locator('.nav').getByRole('link', { name: 'Training' }).click();
+  await expect(resume).toHaveCount(0);
+  await edit.click();
+  await input(page, 'Bench press', 1).fill('9');
+  await page.locator('.nav').getByRole('link', { name: 'Training' }).click();
+  await expect(resume).toHaveText('Continue editing');
+  await resume.click();
+  await expect(input(page, 'Bench press', 1)).toHaveValue('9');
+  await button('Save workout').click();
+  await expect(page.locator('.session.done', { hasText: 'Push' })).toContainText('720 kg');
+  await expect(resume).toHaveCount(0);
+});
+
 test('one press ticks a set off and another one takes it back', async ({ page }) => {
   await on(page).go('/training?start=Push');
   const tick = (name, n) => card(page, name).getByRole('button', { name: `Set ${n} done` });

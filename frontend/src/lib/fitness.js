@@ -1,11 +1,25 @@
 import { addDays, daysBetween, weekStart } from './dates.js';
-import { HOLDS } from './catalog.js';
+import { HOLDS, ONE_SIDE } from './catalog.js';
 import { clock, fmt } from './format.js';
 
 /** Estimated one-rep max (Epley). */
 export const oneRepMax = (weight, reps) => (reps < 1 ? 0 : reps === 1 ? weight : weight * (1 + reps / 30));
 
-export const volume = (sets) => sets.reduce((total, s) => total + s.weight * s.reps, 0);
+/** The setting that says how an exercise is counted: "side", "hands", "side hands" or "once". Names in the database are not endless. */
+export const countKey = (exercise) => `lift.${exercise}`.slice(0, 200);
+
+/**
+ * What is written down is only half of what was lifted when the reps are those of one arm or leg (`side`), or when the weight
+ * is that of one of two dumbbells (`hands`).
+ */
+export function countOf(exercise, settings) {
+  const saved = settings[countKey(exercise)] ?? (ONE_SIDE.has(exercise) ? 'side' : 'once');
+  const [side, hands] = ['side', 'hands'].map((word) => saved.split(' ').includes(word));
+  return { side, hands, times: (side ? 2 : 1) * (hands ? 2 : 1), text: [side && 'each side', hands && 'two dumbbells'].filter(Boolean).join(', ') };
+}
+
+/** Kilograms lifted in all. */
+export const volume = (sets, settings) => sets.reduce((total, s) => total + s.weight * s.reps * countOf(s.exercise, settings).times, 0);
 
 /** Fewer than this of an exercise that is held are repetitions of it, not seconds. */
 export const SHORTEST_HOLD = 15;
