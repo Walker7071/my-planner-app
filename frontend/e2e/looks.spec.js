@@ -1,7 +1,7 @@
 import { day } from './dates.js';
 import { expect, on, test } from './test.js';
 
-const PAGES = ['/', '/tasks', '/calendar', '/study', '/focus', '/habits', '/training', '/training?view=log', '/running', '/weight', '/stats', '/stats?view=week', '/settings'];
+const PAGES = ['/', '/tasks', '/calendar', '/study', '/focus', '/habits', '/training', '/training?view=log', '/running', '/weight', '/level', '/stats', '/stats?view=week', '/settings'];
 
 for (const [name, viewport, theme] of [['a large screen', { width: 1920, height: 1080 }, 'dark'], ['a small laptop', { width: 1280, height: 640 }, 'light'], ['a phone', { width: 390, height: 844 }, 'dark']]) {
   test(`every page fits ${name}`, async ({ page }) => {
@@ -12,8 +12,18 @@ for (const [name, viewport, theme] of [['a large screen', { width: 1920, height:
       await expect(page.locator('h1').first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${address} is wider than the window`).toBeLessThanOrEqual(0);
     }
+    expect(await page.locator('.nav').evaluate((nav) => nav.scrollHeight - nav.clientHeight), 'the menu is higher than the window').toBeLessThanOrEqual(0);
   });
 }
+
+test('on a phone the plan shows the next weight without scrolling', async ({ page, api }) => {
+  await page.setViewportSize({ width: 393, height: 873 });
+  const push = await api.find('workout-plans', 'Push');
+  await api(`workout-plans/${push.id}`, { ...push, items: push.items.map((i) => ({ ...i, tempo: '2010', rir: '1', restMin: 3 })) }, 'PUT');
+  await on(page).go('/training');
+  await expect(page.locator('.next-weight button').first()).toBeVisible();
+  expect(await page.locator('.plans .table-wrap').evaluateAll((all) => all.map((e) => e.scrollWidth - e.clientWidth))).toEqual([0, 0]);
+});
 
 test('on a phone the rest timer leaves room for the add button and the end of the workout', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

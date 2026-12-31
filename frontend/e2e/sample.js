@@ -2,7 +2,7 @@ import { MONDAY, day } from './dates.js';
 import { addDays } from '../src/lib/dates.js';
 
 const LISTS = ['tasks', 'courses', 'workouts', 'workout-plans', 'training-sessions', 'time-off', 'activities', 'habits', 'body', 'focus'];
-const SETTINGS = { weekKmGoal: '30', weekGymGoal: '', weightGoal: '78', height: '181', semesterStart: addDays(MONDAY, -70), semesterEnd: addDays(MONDAY, 70), remindClasses: '30', remindTraining: '60', remindExams: '60', remindTasks: '15', 'lift.Deadlift': '' };
+const SETTINGS = { weekKmGoal: '30', weekGymGoal: '', weightGoal: '78', height: '181', semesterStart: addDays(MONDAY, -70), semesterEnd: addDays(MONDAY, 70), remindClasses: '30', remindTraining: '60', remindExams: '60', remindTasks: '15', 'lift.Deadlift': '', 'step.Deadlift': '', 'level.seen': '6', 'level.badges': 'far2 five1 gym1 tons1 pr1 scale1 full1 weeks1', 'level.quiet': 'yes' };
 
 const lesson = (weekday, startsAt, endsAt, kind, room) => ({ weekday, startsAt, endsAt, kind, room, weeks: 'ALL' });
 const COURSES = [

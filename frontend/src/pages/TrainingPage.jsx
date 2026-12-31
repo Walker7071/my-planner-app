@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarCheck, Check, ChevronLeft, ChevronRight, Dumbbell, Pencil, Play, Plus, Trash2, TreePalm, TriangleAlert, X } from 'lucide-react';
+import { CalendarCheck, Check, ChevronLeft, ChevronRight, Dumbbell, Map as MapIcon, Pencil, Play, Plus, Trash2, TreePalm, TriangleAlert, X } from 'lucide-react';
 import Clashes from '../components/Clashes';
+import ExerciseSettings from '../components/ExerciseSettings';
 import GymLog from '../components/GymLog';
 import TimeOffForm from '../components/TimeOffForm';
 import { PlanForm, SessionForm } from '../components/trainingForms';
@@ -14,7 +15,7 @@ import { addDays, formatDay, today, weekDays, weekStart } from '../lib/dates';
 import { fmt } from '../lib/format';
 import { ACTIVITY_ICONS, activityTone } from '../lib/modules';
 import { lastSets, nextWeight } from '../lib/progress';
-import { nextSession, planOf, planSize, planWeek, resultOf, skippedIn, startLink, timeOffOn, whenOf } from '../lib/training';
+import { nextSession, planOf, planSize, planWeek, resultOf, runLink, skippedIn, startLink, timeOffOn, whenOf } from '../lib/training';
 import { useClashes } from '../lib/useClashes';
 import { useBringBack, useDiscard } from '../lib/useDiscard';
 import { useTrainingLists, useWeekPlan } from '../lib/useTraining';
@@ -42,8 +43,8 @@ export default function TrainingPage() {
 
 /** A workout in progress comes before anything else that was asked for, so that it is never lost. */
 function Workout({ params, onDone }) {
-  const [plans, workouts] = [useList('workout-plans'), useList('workouts')];
-  const [draft] = useState(() => loadDraft(workouts) ?? draftFor(params, plans, workouts));
+  const [plans, workouts, settings] = [useList('workout-plans'), useList('workouts'), useSettings()];
+  const [draft] = useState(() => loadDraft(workouts) ?? draftFor(params, plans, workouts, settings));
   return <div className="page"><PageHead title="Training" /><WorkoutEditor initial={draft} onDone={onDone} /></div>;
 }
 
@@ -127,6 +128,7 @@ function Session({ entry, busy, onOpen }) {
       {details && <small>{details}</small>}
       {state === 'skipped' && <>{!entry.off && <small>Skipped this week</small>}<Button onClick={() => bringBack(entry)}>Bring back</Button></>}
       {state === 'done' && <small className="result"><Check aria-hidden="true" />{resultOf(record, settings)}{record.day !== entry.day && `, ${formatDay(record.day, { weekday: 'short' })}`}</small>}
+      {state === 'done' && !busy && record.activity?.stravaId && <Link className="btn" to={runLink(record.activity)}><MapIcon />Route</Link>}
       {state === 'done' && !busy && record.workout && <Link className="btn" to={`/training?edit=${record.workout.id}`}><Pencil />Edit</Link>}
       {state === 'missed' && <small>Missed</small>}
       {!['done', 'skipped'].includes(state) && plan && <small>{planSize(plan)}</small>}
@@ -145,8 +147,13 @@ const EXTRAS = [
 function PlanCard({ plan, busy, onEdit }) {
   const remove = useRemove('workout-plans');
   const workouts = useList('workouts');
+  const settings = useSettings();
+  const [open, setOpen] = useState(null);
   const last = lastSets(workouts, today());
-  const next = { key: 'next', label: 'Next', show: (i) => { const weight = nextWeight(last.get(i.exercise), i)?.weight; return weight ? `${fmt(weight, 2)} kg` : null; } };
+  const next = { key: 'next', label: 'Next', show: (i) => {
+    const weight = nextWeight(last.get(i.exercise), i, settings)?.weight;
+    return weight ? <button type="button" title="How this weight goes up" onClick={() => setOpen(i.exercise)}>{fmt(weight, 2)} kg</button> : null;
+  } };
   const extras = [...EXTRAS, next].filter((c) => plan.items.some(c.show));
   return (
     <Panel title={plan.name} icon={Dumbbell} action={(
@@ -167,6 +174,7 @@ function PlanCard({ plan, busy, onEdit }) {
         </table>
       </div>
       <p className="muted small">{planSize(plan)}</p>
+      {open && <ExerciseSettings exercise={open} set={last.get(open)?.at(-1)} onClose={() => setOpen(null)} />}
     </Panel>
   );
 }

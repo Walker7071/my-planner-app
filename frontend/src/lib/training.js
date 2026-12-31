@@ -24,6 +24,8 @@ export const targetOf = (item) => [
 ].filter(Boolean).join(', ');
 
 /** Opens the workout laid out for that day. */
+/** The page of one activity; only Strava knows more about it than the list. */
+export const runLink = (activity) => `/running?run=${activity.id}`;
 export const startLink = ({ title, day }) => `/training?start=${encodeURIComponent(title)}&day=${day}`;
 
 /** What was done, in short: "7.1 km, 5:32 /km" or "20 sets, 5,430 kg". */

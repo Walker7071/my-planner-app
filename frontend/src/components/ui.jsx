@@ -23,8 +23,8 @@ export function RowActions({ onEdit, onDelete, name, deleteLabel = 'Delete' }) {
   );
 }
 
-export function PageHead({ title, children }) {
-  return <header className="page-head"><h1>{title}</h1>{children && <div className="page-tools">{children}</div>}</header>;
+export function PageHead({ title, note, children }) {
+  return <header className="page-head"><div><h1>{title}</h1>{note && <p className="muted">{note}</p>}</div>{children && <div className="page-tools">{children}</div>}</header>;
 }
 
 /** An icon on a glossy tile in the colour of its tone. */

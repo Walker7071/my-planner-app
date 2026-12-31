@@ -1,8 +1,11 @@
+import { Link } from 'react-router-dom';
+import { Map as MapIcon } from 'lucide-react';
 import { useSave } from '../lib/api';
 import { ACTIVITY_TYPES, CATEGORIES, PRIORITIES, REPEATS } from '../lib/catalog';
 import { timeOf, today } from '../lib/dates';
 import { clock, num, parseClock, round } from '../lib/format';
 import { toast } from '../lib/toast';
+import { runLink } from '../lib/training';
 import { useFields } from '../lib/useFields';
 import { Field, FormActions, NumberField, Select } from './ui';
 
@@ -62,6 +65,7 @@ export function ActivityForm({ activity, date, onDone, removal }) {
   };
   return (
     <form className="form" onSubmit={submit(save)}>
+      {activity?.stravaId && <Link className="btn wide" to={runLink(activity)}><MapIcon />Map, kilometres and charts</Link>}
       <Select label="Type" options={ACTIVITY_TYPES} {...field('type')} />
       <Field label="Name" maxLength={255} {...field('name')} />
       <Field label="Day" type="date" required {...field('date')} />

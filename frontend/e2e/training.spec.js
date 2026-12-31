@@ -117,6 +117,33 @@ test('an exercise done with one side at a time counts twice, everywhere and also
   expect((await api('settings'))['lift.Deadlift']).toBe('side');
 });
 
+test('the next weight is one that the gym has', async ({ page, api }) => {
+  const { go, button, dialog } = on(page);
+  await go('/training');
+  const next = page.locator('tr', { hasText: 'Deadlift' }).locator('.next-weight');
+  await expect(next).toHaveText('122.5 kg');
+  await next.getByRole('button').click();
+  await expect(dialog).toContainText('After 120 kg comes 122.5 kg.');
+  await dialog.getByLabel('The weight goes up by').selectOption('5');
+  await expect(dialog).toContainText('After 120 kg comes 125 kg.');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(next).toHaveText('125 kg');
+
+  // In a workout the sets still to be done follow, a done one and a typed weight stay.
+  await go('/training?start=Pull %2B legs');
+  await expect(input(page, 'Deadlift', 4)).toHaveValue('125');
+  await card(page, 'Deadlift').getByRole('button', { name: 'Set 1 done' }).click();
+  await card(page, 'Deadlift').getByRole('button', { name: 'Counted once' }).click();
+  await dialog.getByLabel('The weight goes up by').selectOption('10');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(input(page, 'Deadlift', 0)).toHaveValue('125');
+  await expect(input(page, 'Deadlift', 2)).toHaveValue('130');
+  await expect(card(page, 'Deadlift')).toContainText('so 10 kg more');
+  expect((await api('settings'))['step.Deadlift']).toBe('10');
+  page.once('dialog', (d) => d.accept());
+  await button('Discard').click();
+});
+
 test('only a workout with something in it waits to be continued', async ({ page, api }) => {
   const { go, button } = on(page);
   const resume = page.getByRole('link', { name: /^Continue/ });

@@ -1,20 +1,29 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarDays, CalendarRange, ChartColumn, Gauge, List, Plus, Route, Sparkles, Target, Timer, Trophy } from 'lucide-react';
 import { Chart } from '../components/charts';
 import { ActivityForm } from '../components/forms';
 import NextSession from '../components/NextSession';
+import RunView from '../components/RunView';
 import { Button, Empty, Meter, Modal, PageHead, Panel, RowActions, Stat, Stats, Tile } from '../components/ui';
 import { useList, useRemove, useSettings } from '../lib/api';
 import { ACTIVITY_TYPES } from '../lib/catalog';
 import { addDays, formatDay, formatPast, lastWeeks, today, weekStart } from '../lib/dates';
 import { bestTimes, racePredictions } from '../lib/fitness';
 import { clock, fmt, sum } from '../lib/format';
+import { runLink } from '../lib/training';
 
 const dayOf = (a) => a.startTime.slice(0, 10);
 const paceOf = (a) => a.durationS / (a.distanceM / 1000);
 
+/** All activities, or the one in the address. */
 export default function RunPage() {
+  const id = Number(useSearchParams()[0].get('run'));
+  const run = useList('activities').find((a) => a.id === id && a.stravaId);
+  return run ? <RunView key={id} run={run} /> : <Runs />;
+}
+
+function Runs() {
   const activities = useList('activities');
   const goals = useSettings();
   const remove = useRemove('activities');
@@ -83,7 +92,7 @@ export default function RunPage() {
               {list.slice(0, limit).map((a) => (
                 <tr key={a.id}>
                   <td>{formatPast(dayOf(a))}</td>
-                  <td className="grow">{a.name || label(a)}</td>
+                  <td className="grow">{a.stravaId ? <Link to={runLink(a)} title="Map, kilometres and charts">{a.name || label(a)}</Link> : a.name || label(a)}</td>
                   <td>{a.distanceM ? `${fmt(a.distanceM / 1000, 2)} km` : '–'}</td>
                   <td>{clock(a.durationS)}</td>
                   <td>{a.distanceM ? (a.type === 'BIKE' ? `${fmt((a.distanceM / a.durationS) * 3.6, 1)} km/h` : `${clock(paceOf(a))} /km`) : '–'}</td>

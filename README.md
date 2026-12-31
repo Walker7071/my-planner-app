@@ -19,6 +19,8 @@ A personal planner that keeps tasks, studies, training and body weight in one pl
 | ![Timetable, grades and exams](screenshots/studies.png) | ![Habits day by day and the share of targets met](screenshots/habits.png) |
 | **Workout in progress** | **Week in review** |
 | ![Exercises with last time's sets, the weight for today and the rest timer](screenshots/workout.png) | ![The plan against what was done, records and the week ahead](screenshots/week.png) |
+| **A run on the map** | **Level** |
+| ![The route of a run on a street map, its kilometres, and charts of pace, heart rate and elevation](screenshots/run.png) | ![The level with its rank, points for every part of life, and badges](screenshots/level.png) |
 
 The screenshots show example data.
 
@@ -35,10 +37,11 @@ The screenshots show example data.
 - **Studies:** timetable with odd and even weeks or imported from a CSV file, exams with a countdown, grades, averages weighted by ECTS, absences.
 - **Focus and habits:** a work and break timer, habits with streaks.
 - **Training:** your week of gym sessions and runs, repeated in the calendar and on Today. It ticks itself off when you save a workout or a run arrives from Strava, also a day late. Gym plans have sets, rep ranges, tempo, reps in reserve and rest; workouts are logged set by set, exercises such as the plank in seconds, and the progress view shows records, estimated one-rep max and sets per muscle group.
-- **Weights and rest:** the weight for today is filled in from your last sets and the rep range of the plan: more once every set reached the top of the range, less when none reached the bottom. One press on the number of a set ticks it off as planned. After each set a timer counts the rest the plan asks for. An exercise done with one arm or leg at a time, or with a dumbbell in each hand, can be marked once, and its weight counts twice in the kilograms lifted.
+- **Weights and rest:** the weight for today is filled in from your last sets and the rep range of the plan: more once every set reached the top of the range, less when none reached the bottom. One press on the number of a set ticks it off as planned. After each set a timer counts the rest the plan asks for. Press the suggested weight to choose the steps in which it goes up, so that it is one your gym has. An exercise done with one arm or leg at a time, or with a dumbbell in each hand, can be marked once, and its weight counts twice in the kilograms lifted.
 - **Time off:** a holiday, an illness or exam weeks. Workouts planned for those days are skipped without counting as missed, or moved to free days of the same week.
-- **Running:** weekly distance, pace, best times and race predictions.
+- **Running:** weekly distance, pace, best times and race predictions. A run from Strava opens with its route on a map, the pace of every kilometre or lap, and charts of pace, heart rate and elevation; point at a chart to see the place on the map.
 - **Weight:** one number a day, a 7-day average that evens out daily swings, weekly changes, and the date you reach your goal at the current pace.
+- **Level:** workouts, kilometres, finished tasks, habits, focus and weighings give points. They lift you from Couch Escapee to Legend at level 50 through ten ranks, with a level of its own for every part, and there are forty badges to earn, from the first five kilometres to 400 tonnes in the gym. A day of rest takes nothing away.
 - **Statistics:** all of the above over 4 weeks to a year, or one week in review: the plan against what was done, the figures next to the week before, new records and what comes next.
 
 There is a black and a white theme, and every area has its own colour, the same in the menu, the calendar and the charts. The layout grows with the window up to full screen on a large monitor, and has its own arrangement for a phone.
@@ -75,7 +78,7 @@ Tailscale stays on on the phone; without it the planner works on its copy. The p
 
 Create an app at [strava.com/settings/api](https://www.strava.com/settings/api) with `localhost` as the authorization callback domain, then enter its client ID and client secret in **Settings**. Strava requires a paid subscription for API access.
 
-New activities are imported every hour while the program runs. A run you already typed in by hand is completed with the Strava data instead of being added twice.
+New activities are imported every hour while the program runs. A run you already typed in by hand is completed with the Strava data instead of being added twice. The route, the laps and the charts of a run are fetched when you open it and not stored, so they need the internet.
 
 You can also put the keys in `integrations.properties` in the data folder (see below) and restart the program:
 
@@ -113,7 +116,7 @@ Everything is stored in the `.my-planner` folder in your user directory:
 
 The copies of the last two weeks stay, and one a month for a year. **Settings → Backups** makes one at once and can send every copy to a second folder as well, for example on another disk. **Restore** brings back any of them, or a file from another place, and first copies what you have now, so that can be undone too.
 
-The server listens only on the computer it runs on. If you turn the phone on, Tailscale passes encrypted requests on to it, and it answers only those that come from your own Tailscale account. Nothing is stored in a cloud. Apart from that only the Strava import uses the internet.
+The server listens only on the computer it runs on. If you turn the phone on, Tailscale passes encrypted requests on to it, and it answers only those that come from your own Tailscale account. Nothing is stored in a cloud. Apart from that only Strava and the map below a run use the internet. The map comes from [OpenStreetMap](https://www.openstreetmap.org/copyright), which therefore learns which area you look at.
 
 ## Development
 
@@ -126,7 +129,7 @@ cd frontend && npm install && npm run dev # pages on http://localhost:5173
 
 | Command | Where | What it does |
 | :--- | :--- | :--- |
-| `./mvnw test` | `backend` | tests of the API, the import and the backups; Strava is replaced by a local stand-in |
+| `./mvnw test` | `backend` | tests of the API, the import and the backups; Strava and the map are replaced by a local stand-in |
 | `npm test` | `frontend` | tests of the calculations |
 | `npm run lint` | `frontend` | ESLint |
 | `npm run build` | `frontend` | builds the pages into the backend, which then serves them itself |

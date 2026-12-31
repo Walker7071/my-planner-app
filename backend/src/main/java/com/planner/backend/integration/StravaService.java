@@ -7,7 +7,9 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -24,6 +26,8 @@ public class StravaService {
     private static final Logger log = LoggerFactory.getLogger(StravaService.class);
     private static final int FIRST_SYNC_DAYS = 90;
     private static final int PAGE = 100;
+    /** What the watch wrote down every second or so. */
+    private static final String TRACK = "time,distance,latlng,altitude,heartrate,moving";
 
     private final Http http;
     private final IntegrationStore store;
@@ -126,6 +130,37 @@ public class StravaService {
         return report;
     }
 
+    /** Everything about one activity, straight from Strava. */
+    public RunDetails details(long id) {
+        if (!status().connected()) {
+            throw new IntegrationException("unauthorized", "Strava is not connected");
+        }
+        String url = baseUrl + "/activities/" + id;
+        JsonNode row = http.get(url, accessToken());
+        Map<String, JsonNode> track = new HashMap<>();
+        try {
+            http.get(url + "/streams?keys=" + TRACK + "&key_by_type=true", accessToken())
+                    .forEachEntry((name, column) -> track.put(name, column.path("data")));
+        } catch (IntegrationException e) {
+            if (!e.getCode().equals("missing")) { // typed in on Strava, so nothing was recorded
+                throw e;
+            }
+        }
+        return new RunDetails(rounded(positive(row, "elapsed_time")), rounded(positive(row, "calories")),
+                row.path("device_name").asString(null), parts(row.path("splits_metric"), "elevation_difference"),
+                parts(row.path("laps"), "total_elevation_gain"), track);
+    }
+
+    private static List<RunDetails.Part> parts(JsonNode rows, String climb) {
+        List<RunDetails.Part> parts = new ArrayList<>();
+        for (JsonNode row : rows) {
+            JsonNode height = row.path(climb);
+            parts.add(new RunDetails.Part(row.path("distance").asDouble(0), row.path("moving_time").asInt(0),
+                    height.isNumber() ? rounded(height.asDouble()) : null));
+        }
+        return parts;
+    }
+
     private static Activity readActivity(JsonNode row) {
         Activity a = new Activity();
         a.setStravaId(row.path("id").asString());
@@ -154,7 +189,7 @@ public class StravaService {
         return value == null ? null : (int) Math.round(value);
     }
 
-    private String accessToken() {
+    private synchronized String accessToken() {
         String expires = store.get("strava.expiresAt");
         if (expires == null || Long.parseLong(expires) < Instant.now().getEpochSecond() + 300) {
             requestToken(Map.of("grant_type", "refresh_token", "refresh_token", store.get("strava.refreshToken")));

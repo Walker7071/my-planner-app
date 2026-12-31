@@ -5,6 +5,7 @@ import { toast } from './toast';
 export const ERRORS = {
   unauthorized: { label: 'Strava rejected the key. Check that it is correct.' },
   forbidden: { label: 'Strava refused access. This usually means there is no active subscription.' },
+  missing: { label: 'Strava does not have this activity any more.' },
   rateLimit: { label: 'Too many requests at once. Try again in about 15 minutes.' },
   offline: { label: 'No answer. Check your internet connection.' },
   badResponse: { label: 'The service gave an unexpected answer.' },

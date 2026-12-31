@@ -15,9 +15,12 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Small JSON-over-HTTP client used by the Strava import. */
+/** Small HTTP client for Strava and the map. */
 @Component
 public class Http {
+
+    /** Services want to know which program is asking. */
+    private static final String AGENT = "MyPlanner/3";
 
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final JsonMapper json;
@@ -40,18 +43,31 @@ public class Http {
                 .build()), url);
     }
 
+    /** A picture with its headers, or status 304 when it is still the one with the ETag {@code known}. */
+    public HttpResponse<byte[]> picture(String url, String known) {
+        HttpRequest.Builder request = request(url);
+        if (known != null) {
+            request.header("If-None-Match", known);
+        }
+        return send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
+
     private static HttpRequest.Builder request(String url) {
-        return HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).header("User-Agent", "MyPlanner/2.1");
+        return HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).header("User-Agent", AGENT);
     }
 
     private String send(HttpRequest request) {
+        return send(request, HttpResponse.BodyHandlers.ofString()).body();
+    }
+
+    private <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> body) {
         String path = request.uri().getPath();
         try {
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() / 100 != 2) {
+            HttpResponse<T> response = client.send(request, body);
+            if (response.statusCode() / 100 != 2 && response.statusCode() != 304) {
                 throw IntegrationException.ofStatus(response.statusCode(), path);
             }
-            return response.body();
+            return response;
         } catch (IOException e) {
             throw new IntegrationException("offline", "No answer from " + path);
         } catch (InterruptedException e) {

@@ -15,11 +15,12 @@ const isSet = (v) => v !== null && v !== undefined;
  * steps: allowed distances between the axis ticks, for values such as minutes that do not divide by ten
  * top: anything that should stand above the chart
  * Bars stack. For lines, a series with `dots` shows single points instead of a line.
+ * kind="track" is one line along a route: see Track for what else it takes.
  */
-export function Chart({ title, icon, tone, kind = 'bar', data, series, goal, limit, format = (v) => fmt(v, 1), titleOf, steps, empty, action, top, className = '' }) {
+export function Chart({ title, icon, tone, kind = 'bar', data, series, goal, limit, format = (v) => fmt(v, 1), titleOf, steps, empty, action, top, className = '', ...more }) {
   const [asTable, setAsTable] = useState(false);
   const hasData = data.some((row) => series.some((s) => row[s.key]));
-  const Plot = kind === 'bar' ? Bars : Lines;
+  const Plot = { bar: Bars, line: Lines, track: Track }[kind];
 
   return (
     <Panel
@@ -47,7 +48,7 @@ export function Chart({ title, icon, tone, kind = 'bar', data, series, goal, lim
               {goal && <li><i className="dash" />{goal.name} {format(goal.value)}</li>}
             </ul>
           )}
-          <Plot title={title} data={data} series={series} goal={goal} limit={limit} format={format} titleOf={titleOf} steps={steps} />
+          <Plot title={title} data={data} series={series} goal={goal} limit={limit} format={format} titleOf={titleOf} steps={steps} {...more} />
         </>
       )}
     </Panel>
@@ -55,7 +56,7 @@ export function Chart({ title, icon, tone, kind = 'bar', data, series, goal, lim
 }
 
 /** Shared frame: measures itself, draws the axis, the goal and the tooltip. `draw` gets the geometry. */
-function Plot({ title, max, min = 0, goal, format, steps, xLabels, tip, onPoint, draw }) {
+function Plot({ title, max, min = 0, flip, goal, format, steps, xLabels, tip, onPoint, draw }) {
   const [ref, { width, height, rem }] = useSize();
   const ticks = axisTicks(min, max, steps);
   const [low, high] = [ticks[0], ticks.at(-1)];
@@ -63,7 +64,7 @@ function Plot({ title, max, min = 0, goal, format, steps, xLabels, tip, onPoint,
   const box = { left, top: 0.6 * rem, right: width - 0.4 * rem, bottom: height - 1.8 * rem, rem };
   box.width = box.right - box.left;
   box.height = box.bottom - box.top;
-  const y = (v) => box.bottom - ((v - low) / (high - low)) * box.height;
+  const y = (v) => box.bottom - (flip ? high - v : v - low) / (high - low) * box.height;
   const move = (e) => onPoint(e.clientX - ref.current.getBoundingClientRect().left, box);
   const at = tip?.(box);
 
@@ -222,6 +223,44 @@ function Lines({ title, data, series, goal, format, titleOf, steps }) {
               );
             })}
             {row && series.filter((s) => isSet(row[s.key])).map((s) => <circle key={s.key} data-tone={s.tone} className="end" cx={xOf(row, box)} cy={y(row[s.key])} r={0.36 * box.rem} />)}
+          </>
+        );
+      }}
+    />
+  );
+}
+
+/**
+ * One value along a route; `row.km` places it. `flip`: the lowest value on top, because a quick pace is a small number.
+ * `least`: how much the scale spans at least, so that a flat run does not look like the Alps. The row that is pointed at (`at`)
+ * belongs to the page, so all its charts and the map show the same place. `part`: a stretch to be stressed.
+ */
+function Track({ title, data, series: [line], goal, format, titleOf, steps, flip, least, at, onAt, part }) {
+  const id = useId();
+  const rows = data.filter((r) => isSet(r[line.key]));
+  const values = rows.map((r) => r[line.key]);
+  const room = Math.max(0, least - (Math.max(...values) - Math.min(...values))) / 2;
+  const total = data.at(-1).km;
+  const xOf = (km, box) => box.left + (Math.min(km, total) / total) * box.width;
+  const row = at === null ? null : data[at];
+
+  return (
+    <Plot
+      title={title} goal={goal} format={format} steps={steps} flip={flip} min={Math.min(...values) - room} max={Math.max(...values) + room}
+      onPoint={(x, box) => onAt(x === null || x < box.left - box.rem ? null : Math.max(0, Math.min(data.length - 1, Math.round(((x - box.left) / box.width) * (data.length - 1)))))}
+      tip={(box) => row && isSet(row[line.key]) && { x: xOf(row.km, box), title: titleOf(row), rows: [{ name: line.name, value: row[line.key] }] }}
+      xLabels={(box) => axisTicks(0, total, [0.2, 0.5, 1, 2, 5, 10, 20, 50]).filter((km) => km > 0 && km <= total).map((km) => ({ x: xOf(km, box), text: `${km} km` }))}
+      draw={(box, y) => {
+        const points = rows.map((r) => [xOf(r.km, box), y(r[line.key])]);
+        const path = smooth(points);
+        return (
+          <>
+            <Gradients id={id} series={[line]} stops={['area-1', 'area-2']} />
+            {part && <rect className="column" x={xOf(part.from / 1000, box)} y={box.top} width={Math.max(0, xOf(part.to / 1000, box) - xOf(part.from / 1000, box))} height={box.height} />}
+            <path className="area" d={`${path}V${box.bottom}H${points[0][0]}Z`} fill={`url(#${id}${line.key})`} />
+            <path className="curve" d={path} strokeWidth={0.14 * box.rem} />
+            {row && <line className="cross" x1={xOf(row.km, box)} x2={xOf(row.km, box)} y1={box.top} y2={box.bottom} />}
+            {row && isSet(row[line.key]) && <circle className="end" cx={xOf(row.km, box)} cy={y(row[line.key])} r={0.32 * box.rem} />}
           </>
         );
       }}

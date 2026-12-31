@@ -86,7 +86,7 @@ class PhoneAccessTests {
     void onlyTheOwnerGetsInAndOnlyToTheData() throws Exception {
         PhoneAccess access = access();
         access.turnOn();
-        for (String path : List.of("/", "/training", "/assets/index.js", "/api/lists", "/api/tasks", "/api/habits/1/days/2026-12-27")) {
+        for (String path : List.of("/", "/training", "/assets/index.js", "/api/lists", "/api/tasks", "/api/habits/1/days/2026-12-27", "/api/runs/9", "/api/map/3/7/0")) {
             assertThat(access.lets(request("GET", path))).as(path).isTrue();
         }
         assertThat(access.lets(request("DELETE", "/api/tasks/5"))).isTrue();

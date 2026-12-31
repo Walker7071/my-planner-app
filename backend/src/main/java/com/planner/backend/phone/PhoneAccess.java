@@ -36,7 +36,7 @@ public class PhoneAccess {
     private static final String LOGIN = "Tailscale-User-Login";
     private static final Set<String> PROXY_HEADERS = Set.of("X-Forwarded-For", "X-Forwarded-Host", LOGIN);
     private static final Set<String> DATA = Set.of("lists", "tasks", "habits", "workouts", "workout-plans", "training-sessions",
-            "time-off", "activities", "body", "focus", "days", "courses", "exams", "settings");
+            "time-off", "activities", "body", "focus", "days", "courses", "exams", "settings", "runs", "map");
     private static final Set<String> MORE = Set.of("GET /api/ping", "GET /api/version", "PUT /api/reminders",
             "GET /api/integrations", "POST /api/integrations/strava/sync");
     private static final Logger LOG = LoggerFactory.getLogger(PhoneAccess.class);

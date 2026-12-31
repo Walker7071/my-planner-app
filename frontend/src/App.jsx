@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { CalendarDays, ChartColumn, Contrast, Ellipsis, Flame, Maximize, Minimize, Plus, Search, Settings, Sun, Timer } from 'lucide-react';
+import { CalendarDays, ChartColumn, Contrast, Ellipsis, Flame, Maximize, Minimize, Plus, Search, Settings, Sun, Timer, Trophy } from 'lucide-react';
 import { Button, Tile, Toast } from './components/ui';
 import ErrorBoundary from './components/ErrorBoundary';
+import LevelUp from './components/LevelUp';
 import Palette from './components/Palette';
 import PhoneBar from './components/PhoneBar';
 import QuickAdd from './components/QuickAdd';
@@ -25,6 +26,7 @@ import FocusPage from './pages/FocusPage';
 import RunPage from './pages/RunPage';
 import WeightPage from './pages/WeightPage';
 import HabitsPage from './pages/HabitsPage';
+import LevelPage from './pages/LevelPage';
 import StudyPage from './pages/StudyPage';
 import StatsPage from './pages/StatsPage';
 import TrainingPage from './pages/TrainingPage';
@@ -41,7 +43,8 @@ const PAGES = [
   { path: '/training', label: 'Training', icon: Flame, tone: 'orange', words: 'gym workout plan sets records time off holiday illness', page: TrainingPage, tab: true, gap: true },
   { path: '/running', ...MODULES.run, words: 'runs activities strava pace', page: RunPage },
   { path: '/weight', ...MODULES.body, words: 'body bmi goal', page: WeightPage, tab: true },
-  { path: '/stats', label: 'Statistics', icon: ChartColumn, tone: 'mint', words: 'charts year week in review', page: StatsPage, gap: true },
+  { path: '/level', label: 'Level', icon: Trophy, tone: 'yellow', words: 'points xp badges medals rank achievements game', page: LevelPage, gap: true },
+  { path: '/stats', label: 'Statistics', icon: ChartColumn, tone: 'mint', words: 'charts year week in review', page: StatsPage },
   { path: '/settings', label: 'Settings', icon: Settings, tone: 'gray', words: 'goals theme strava backup restore reminders notifications start with windows phone android iphone tailscale', page: SettingsPage },
 ];
 
@@ -139,6 +142,7 @@ function Shell() {
       )}
       {phone && <RestTimer />}
       <ErrorBoundary onError={() => {}}><ReminderSync /></ErrorBoundary>
+      <ErrorBoundary onError={() => {}}><LevelUp /></ErrorBoundary>
       <Toast />
     </div>
   );

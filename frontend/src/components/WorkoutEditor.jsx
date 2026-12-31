@@ -11,7 +11,7 @@ import { startRest, stopRest } from '../lib/rest';
 import { toast } from '../lib/toast';
 import { useAwake } from '../lib/useAwake';
 import { clearDraft, isUntouched, saveDraft, toText } from '../lib/workoutDraft';
-import LiftCount from './LiftCount';
+import ExerciseSettings from './ExerciseSettings';
 import { Button, Field, IconButton, NumberField, Panel } from './ui';
 
 const REST_MIN = 2; // where the plan does not say
@@ -24,7 +24,7 @@ export default function WorkoutEditor({ initial, onDone }) {
   const save = useSave('workouts');
   const [draft, setDraft] = useState(initial);
   const [adding, setAdding] = useState('');
-  const [counting, setCounting] = useState(null); // the exercise whose way of counting is open
+  const [open, setOpen] = useState(null); // the exercise whose settings are open
   const change = (changes) => setDraft((d) => ({ ...d, ...changes }));
 
   useEffect(() => { saveDraft(draft); }, [draft]);
@@ -45,6 +45,12 @@ export default function WorkoutEditor({ initial, onDone }) {
   const setWeight = (index, setIndex, weight) => setExercise(index, (e) => ({
     sets: e.sets.map((s, i) => (i === setIndex || (i > setIndex && undone(s) && s.weight === e.sets[setIndex].weight) ? { ...s, weight } : s)),
   }));
+  /** With another step the plan asks for another weight. The sets still to be done take it over, unless their weight was typed in. */
+  const reweigh = (exercise, before, after) => setDraft((d) => ({ ...d, exercises: d.exercises.map((e) => {
+    if (e.exercise !== exercise || !e.plan) return e;
+    const [old, next] = [before, after].map((s) => nextWeight(previous.get(exercise), { ...e.plan, exercise }, s)?.weight);
+    return next ? { ...e, sets: e.sets.map((s) => (undone(s) && num(s.weight) === old ? { ...s, weight: String(next) } : s)) } : e;
+  }) }));
   /** `result` is { reps } or { seconds }. */
   const setResult = (index, setIndex, result) => {
     const { sets: mine, plan } = draft.exercises[index];
@@ -100,7 +106,7 @@ export default function WorkoutEditor({ initial, onDone }) {
             <div className="panel-head"><h3>{e.exercise}</h3><IconButton icon={X} label={`Delete: ${e.exercise}`} onClick={() => change({ exercises: draft.exercises.filter((_, x) => x !== i) })} /></div>
             {e.goal && <p className="exercise-goal">{e.goal}</p>}
             <p className="muted">{previous.has(e.exercise) ? `Last time: ${previous.get(e.exercise).map(setText).join(', ')}` : 'First time'}</p>
-            {e.plan && <Advice next={(holds[i] ? nextHold : nextWeight)(previous.get(e.exercise), e.plan)} />}
+            {e.plan && <Advice next={(holds[i] ? nextHold : nextWeight)(previous.get(e.exercise), { ...e.plan, exercise: e.exercise }, settings)} />}
             {e.sets.map((s, j) => (
               <div key={j} className={holds[i] ? 'set hold' : 'set'}>
                 <button type="button" className="set-tick" aria-pressed={!undone(s)} aria-label={`Set ${j + 1} done`} title={undone(s) ? 'Done as planned' : 'Not done'} onClick={(ev) => tick(ev, i, j)}>{undone(s) ? j + 1 : <Check aria-hidden="true" />}</button>
@@ -117,7 +123,7 @@ export default function WorkoutEditor({ initial, onDone }) {
             ))}
             <div className="exercise-foot">
               <Button quiet onClick={() => setExercise(i, (x) => ({ sets: [...x.sets, { weight: '', reps: '', seconds: '', ...x.sets.at(-1) }] }))}><Plus />Add set</Button>
-              {!holds[i] && <CountButton count={countOf(e.exercise, settings)} onClick={() => setCounting(e.exercise)} />}
+              {!holds[i] && <CountButton count={countOf(e.exercise, settings)} onClick={() => setOpen(e.exercise)} />}
             </div>
           </section>
         ))}
@@ -134,13 +140,13 @@ export default function WorkoutEditor({ initial, onDone }) {
           <Button quiet onClick={() => { if (isUntouched(draft, workouts) || window.confirm(draft.id ? 'Discard your changes?' : 'Discard this workout?')) { clearDraft(); stopRest(); onDone(); } }}>{draft.id ? 'Cancel' : 'Discard'}</Button>
         </span>
       </div>
-      {counting && <LiftCount exercise={counting} set={sets.findLast((s) => s.exercise === counting && s.weight > 0)} onClose={() => setCounting(null)} />}
+      {open && <ExerciseSettings exercise={open} set={sets.findLast((s) => s.exercise === open && s.weight > 0) ?? previous.get(open)?.at(-1)} onChange={(before, after) => reweigh(open, before, after)} onClose={() => setOpen(null)} />}
     </Panel>
   );
 }
 
 const CountButton = ({ count: { times, text }, onClick }) => (
-  <button type="button" className="count-as" title="How the weight is counted" onClick={onClick}><Weight aria-hidden="true" />{times > 1 ? `× ${times}, ${text}` : 'Counted once'}</button>
+  <button type="button" className="count-as" title="How the weight is counted and goes up" onClick={onClick}><Weight aria-hidden="true" />{times > 1 ? `× ${times}, ${text}` : 'Counted once'}</button>
 );
 
 /** The weight for today and why. It is already filled in; the user has the last word. */

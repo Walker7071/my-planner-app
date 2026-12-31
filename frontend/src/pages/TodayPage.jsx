@@ -25,6 +25,7 @@ import { timeOffOn } from '../lib/training';
 import { byUrgency, dayOfTask, isLate } from '../lib/tasks';
 import { toast } from '../lib/toast';
 import { useDiscard } from '../lib/useDiscard';
+import { useProgress } from '../lib/useProgress';
 import { useSwipe } from '../lib/useSwipe';
 import { useVolume, useWeekPlan } from '../lib/useTraining';
 import { loadDraft } from '../lib/workoutDraft';
@@ -51,6 +52,8 @@ export default function TodayPage() {
 /** How far the day and the week have come. Without a goal in the settings, training is counted against the plan; with neither it has no ring. */
 function DayRings({ day }) {
   const goals = useSettings();
+  const { level, today: earned } = useProgress();
+  const points = sum(earned, (e) => e.xp);
   const tasks = useList('tasks').filter((x) => dayOfTask(x) === day);
   const habits = useList('habits');
   const workouts = useList('workouts');
@@ -72,7 +75,7 @@ function DayRings({ day }) {
       <Rings rings={rings} label={rings.map((r) => `${r.label} ${Math.round(r.share * 100)}%`).join(', ')} />
       <ul>
         {rings.map((r) => <li key={r.key} data-tone={r.tone}><span>{r.label} <small>{r.note}</small></span><b>{fmt(r.value, 1)}<small>/{r.goal}{r.unit && ` ${r.unit}`}</small></b></li>)}
-        <li className="more"><Link to={`/stats?view=week&day=${day}`}>Week in review</Link></li>
+        <li className="more"><Link to="/level">Level {level}{points > 0 && <small data-tone="yellow" title="Points today"> +{points}</small>}</Link><Link to={`/stats?view=week&day=${day}`}>Your week</Link></li>
       </ul>
     </section>
   );

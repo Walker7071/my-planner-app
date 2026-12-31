@@ -1,6 +1,6 @@
 import { fmt } from './format.js';
 import { HOLDS } from './catalog.js';
-import { SHORTEST_HOLD, groupSets, holdText } from './fitness.js';
+import { SHORTEST_HOLD, countOf, groupSets, holdText } from './fitness.js';
 
 /** The sets of every exercise from the last workout that had it, up to `day`; `except` is the id of the workout being edited. */
 export function lastSets(workouts, day, except) {
@@ -63,15 +63,19 @@ export function likely({ target, weight }, last, hold) {
   return Math.min(range[1], Math.max(range[0], before));
 }
 
-/** The smallest useful change of a weight, in kg: light dumbbells go up in smaller steps than a barbell. */
-const stepOf = (weight) => (weight < 20 ? 1 : 2.5);
+/** By how much a weight can go up, in kg, to choose from. */
+export const STEPS = [0.5, 1, 1.25, 2, 2.5, 5, 10];
+/** The setting that holds the choice for an exercise. */
+export const stepKey = (exercise) => `step.${exercise}`.slice(0, 200);
+/** The smallest change of a weight. Unless one was chosen, light weights go up in smaller steps, and pairs of dumbbells as they stand in most gyms. */
+export const stepOf = (exercise, weight, settings) => Number(settings[stepKey(exercise)]) || (weight < (countOf(exercise, settings).hands ? 10 : 20) ? 1 : 2.5);
 
 /**
- * What to lift now, from the sets of the last time and the plan of the exercise (`sets`, `reps`): more once every planned set
+ * What to lift now, from the sets of the last time and the exercise in the plan (`sets`, `reps`): more once every planned set
  * reached the top of the range, less when not even the best set reached the bottom, otherwise the same with more reps.
  * Null for the first time and without a range.
  */
-export function nextWeight(last, { sets, reps }) {
+export function nextWeight(last, { exercise, sets, reps }, settings) {
   const range = repRange(reps);
   const done = (last ?? []).filter((s) => s.reps > 0);
   if (!range || !done.length) return null;
@@ -80,8 +84,8 @@ export function nextWeight(last, { sets, reps }) {
   const heaviest = done.filter((s) => s.weight === weight);
   const every = heaviest.length >= sets && heaviest.every((s) => s.reps >= high);
   if (!weight) return { weight, change: 0, why: every ? `Every set reached ${high} last time. Add weight or a harder variant.` : `Aim for ${high} reps in every set.` };
-  const step = stepOf(weight);
-  if (every) return { weight: weight + step, change: step, why: `Every set reached ${high} last time, so ${fmt(step, 1)} kg more.` };
-  if (heaviest.every((s) => s.reps < low) && weight > step) return { weight: weight - step, change: -step, why: `Under ${low} reps last time, so ${fmt(step, 1)} kg less.` };
+  const step = stepOf(exercise, weight, settings);
+  if (every) return { weight: weight + step, change: step, why: `Every set reached ${high} last time, so ${fmt(step, 2)} kg more.` };
+  if (heaviest.every((s) => s.reps < low) && weight > step) return { weight: weight - step, change: -step, why: `Under ${low} reps last time, so ${fmt(step, 2)} kg less.` };
   return { weight, change: 0, why: `More weight once every set reaches ${high}.` };
 }
